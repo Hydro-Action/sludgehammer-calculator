@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
+  const B = window.BRAND || { calcName: 'TDH &amp; Flow Calculator' };
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -151,7 +152,7 @@
     $('#page-start').innerHTML = `
       <div class="grid-start">
         <div>
-          ${card('Hydro-Action TDH &amp; Flow Calculator', `
+          ${card(B.calcName, `
             <p style="margin:0 0 10px;line-height:1.5">Calculates the design flow rate and total dynamic head (TDH) for a pump dosing a wastewater dispersal system, and produces a calculation report. Units are US customary (gpm, ft, psi, in).</p>
             <table class="pspec about">
               <tr><td>System types</td><td>Low pressure distribution; drip (dosing and flushing); spray; non-pressurized; discharge to an outfall or pressurized sewer main; other pressurized device</td></tr>

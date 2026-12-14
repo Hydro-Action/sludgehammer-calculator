@@ -30,6 +30,37 @@
   font-size: 14.5px;
   color: var(--text);
 }
+/* SludgeHammer brand (SludgeHammer Graphic Standards Manual): orange PMS 151 (#F7941D) and black (#231F20),
+   Arial text. Text and buttons use a darker orange so white or orange text stays readable. */
+html.brand-sludgehammer {
+  --sh-orange: #f7941d;
+  --sh-orange-dark: #b35f00;
+  --sh-black: #231f20;
+  --ha-navy: #231f20;
+  --ha-blue: #b35f00;
+  --ha-blue-light: #f7941d;
+  --ha-green: #8a4900;
+  --ha-green-light: #f7941d;
+  --ha-mist: #f6f3ef;
+  --bg: #f5f3f0;
+  --surface-2: #faf8f6;
+  --border: #e5e0da;
+  --border-strong: #cfc7be;
+  --text: #231f20;
+  --muted: #5c5552;
+  --faint: #938a85;
+  --accent: #b35f00;
+  --accent-2: #8a4900;
+  --accent-soft: #fdf0e1;
+  --shadow: 0 1px 2px rgba(35, 31, 32, .05), 0 2px 6px rgba(35, 31, 32, .06);
+  --font-head: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+}
+html.brand-sludgehammer .duty { background: linear-gradient(135deg, #3a3435 0%, #231f20 100%); border-bottom-color: var(--sh-orange); }
+html.brand-sludgehammer .hero { background: radial-gradient(circle at 92% 10%, rgba(247, 148, 29, .16), transparent 45%), var(--surface); }
+html.brand-sludgehammer .brand-logo { height: 24px; }
+html.brand-sludgehammer .rpt .brandline img { height: .6in; }   /* manual: logo at least 1/2 in high */
+.wm-sh { font-family: Arial, sans-serif; color: #231f20; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); min-height: 100vh; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -338,3 +369,17 @@ table.pts .inp { width: 110px; }
   #page-report { display: block !important; }
   .paper { box-shadow: none; border: 0; padding: 0; max-width: none; }
 }
+
+/* SludgeHammer report colors: black rules with orange accents instead of Hydro-Action blue and green */
+html.brand-sludgehammer .rpt h2 { border-bottom-color: #f7941d !important; color: #231f20; }
+html.brand-sludgehammer .rpt .rhead { border-bottom-color: #231f20; }
+html.brand-sludgehammer .rpt .eq { border-left-color: #f7941d; background: #faf8f6; }
+html.brand-sludgehammer .rpt .summary div { border-color: #231f20; }
+html.brand-sludgehammer .rpt .summary b { color: #231f20; }
+html.brand-sludgehammer .rpt th, html.brand-sludgehammer .rpt table.curvepts td.lbl { background: #f3efea; }
+html.brand-sludgehammer .rpt th, html.brand-sludgehammer .rpt td { border-color: #d6cfc7; }
+html.brand-sludgehammer .rpt tr.tot td { background: #f8f5f1; }
+html.brand-sludgehammer .rpt .brandline .tag, html.brand-sludgehammer .rpt .stamp { color: #5c5552; }
+html.brand-sludgehammer .rpt .chk-info { color: #b35f00; }
+html.brand-sludgehammer .rpt, html.brand-sludgehammer .rpt h1, html.brand-sludgehammer .rpt h2, html.brand-sludgehammer .rpt h3, html.brand-sludgehammer .rpt .eq .w { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+html.brand-sludgehammer .paper { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }

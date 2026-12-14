@@ -12,6 +12,11 @@ Every report prints the calculator version that produced it. Each release below 
 4. Add an entry below. For a major change, list which results move and by how much.
 5. Commit, tag the commit with the version (`git tag v1.0.1`), and push (`git push --follow-tags`). GitHub Pages publishes the new version about a minute later.
 
+## Unreleased
+No calculated value changes.
+
+- SludgeHammer brand. The same calculator shows SludgeHammer names, logo and colors when opened from a SludgeHammer web address, and Hydro-Action otherwise (`js/brand.js`). The report header, the "Calculated with" stamp, the page title and the Start page use the brand's names. Saved projects and exported files are the same for both brands.
+
 ## 2.0.0 (2026-11-20)
 Major version: TDH results change for designs with a manifold or spray header (inlet tee added).
 

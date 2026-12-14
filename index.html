@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hydro-Action TDH &amp; Flow Calculator</title>
+  <title>TDH &amp; Flow Calculator</title>
+  <!-- Brand (Hydro-Action or SludgeHammer) is picked from the web address; see js/brand.js -->
+  <script src="js/brand.js?v=2.0.0"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -13,11 +15,9 @@
 <body>
   <header class="appbar no-print">
     <div class="brand">
-      <!-- Logo: local img/logo.svg if present, otherwise the logo from hydro-action.com, otherwise a text wordmark -->
-      <img class="brand-logo" id="brandLogo" src="img/logo.svg" alt="Hydro-Action"
-        onload="window.HA_LOGO=this.src;document.documentElement.classList.add('has-logo')"
-        onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src='https://hydro-action.com/wp-content/uploads/2025/03/hydro-action-logo.svg'}else{this.remove()}">
-      <span class="wordmark brand-name"><span class="wm-h">hydro</span><span class="wm-dot">·</span><span class="wm-a">action</span></span>
+      <!-- Logo and fallback text wordmark are set by js/brand.js -->
+      <img class="brand-logo" id="brandLogo" alt="">
+      <span class="brand-name" id="brandWordmark"></span>
       <div class="brand-text">
         <div class="brand-title">TDH &amp; Flow Calculator<span class="app-ver" id="appVer"></span></div>
         <div class="brand-sub" id="projTitle">Untitled project</div>

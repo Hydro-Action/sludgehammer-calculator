@@ -488,10 +488,38 @@
     links.forEach(l => check(l.includes('?v=' + C.VERSION + '"'), 'release', `${l} in index.html does not end in ?v=${C.VERSION} (VERSION in js/calc.js)`));
   }
 
+  // Brand selection by web address, and brand names in the report.
+  function runBrand() {
+    if (!root.pickBrand || !root.BRANDS) { check(false, 'brand', 'js/brand.js is not loaded'); return; }
+    const id = (host, search) => root.pickBrand({ hostname: host, search: search || '' }).id;
+    check(id('hydro-action.github.io') === 'hydroaction', 'brand', 'hydro-action.github.io should show Hydro-Action');
+    check(id('calc.sludgehammer.net') === 'sludgehammer', 'brand', 'a sludgehammer host name should show SludgeHammer');
+    check(id('sludgehammer.github.io') === 'sludgehammer', 'brand', 'sludgehammer.github.io should show SludgeHammer');
+    check(id('localhost', '?brand=sludgehammer') === 'sludgehammer', 'brand', '?brand=sludgehammer should override');
+    check(id('calc.sludgehammer.net', '?brand=hydroaction') === 'hydroaction', 'brand', '?brand=hydroaction should override');
+    check(id('localhost', '?brand=other') === 'hydroaction', 'brand', 'an unknown brand should fall back to Hydro-Action');
+    const keep = root.BRAND;
+    const s = base('lpd'), R = C.compute(s);
+    Object.values(root.BRANDS).forEach(b => {
+      root.BRAND = b;
+      const h = Report.build(s, R, { system: R.curve, duty: [], pumps: [] });
+      const t = txt(h).textContent;
+      check(t.includes(b.company.replace(/&amp;/g, '&')), 'brand', `${b.id} report should name ${b.company}`);
+      check(h.includes(b.calcName), 'brand', `${b.id} report stamp should name the ${b.name} calculator`);
+      check(h.includes('src="' + b.reportLogo + '"'), 'brand', `${b.id} report should use ${b.reportLogo}`);
+      Object.values(root.BRANDS).filter(o => o !== b).forEach(o => check(!t.includes(o.name), 'brand', `${b.id} report mentions ${o.name}`));
+      [b.logo, b.reportLogo].forEach(f => {
+        let ok = false; try { const x = new XMLHttpRequest(); x.open('GET', '../' + f, false); x.send(); ok = x.status === 200; } catch (e) { ok = false; }
+        check(ok, 'brand', `logo file ${f} is missing`);
+      });
+    });
+    root.BRAND = keep;
+  }
+
   function run() {
     const t0 = performance.now();
     checks = 0; runs = 0; fails.length = 0; notes.length = 0;
-    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease();
+    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand();
     return { scenarios: runs, checks, fails: fails.slice(), notes: notes.slice(), refs: refs.slice(), version: C.VERSION, ms: Math.round(performance.now() - t0) };
   }
 

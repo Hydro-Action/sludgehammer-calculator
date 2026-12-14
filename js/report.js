@@ -6,6 +6,8 @@
   // number formatter; values that round to zero print as 0 (never "-0.00")
   const f = (x, d = 2) => Number.isFinite(x) ? (Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
   const n = (x) => Number.isFinite(+x) ? +x : 0;
+  // Brand (names and logo) from js/brand.js; Hydro-Action if that file is not loaded.
+  const brand = () => root.BRAND || (root.BRANDS && root.BRANDS.hydroaction) || { name: 'Hydro-Action', company: 'Hydro-Action, Inc.', calcName: 'Hydro-Action TDH &amp; Flow Calculator', reportLogo: 'img/logo.svg' };
 
   // Tables of up to 24 rows are kept whole on one printed page; longer tables split, with the header row repeated.
   const tbl = (head, rows, o = {}) => `<table class="${[o.cls || '', rows.length <= 24 ? 'keep' : ''].join(' ').trim()}">${head ? `<thead><tr>${head.map(h => `<th class="${h[1] || ''}">${h[0]}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.join('')}</tbody></table>`;
@@ -21,8 +23,8 @@
     // Printed page footer: project name on the left, page number on the right (CSS page margin boxes).
     const cssStr = s => '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, ' ') + '"';
     out.push(`<style>@media print { @page { @bottom-left { content: ${cssStr((info.name || 'Untitled project') + ' · Pump Design Calculations')}; } @bottom-right { content: "Page " counter(page) " of " counter(pages); } } }</style>`);
-    const logo = root.HA_LOGO;
-    out.push(`<div class="brandline">${logo ? `<img src="${esc(logo)}" alt="Hydro-Action">` : '<span class="wordmark"><span class="wm-h">hydro</span><span class="wm-dot">·</span><span class="wm-a">action</span></span>'}<span class="tag">Hydro-Action, Inc. · TDH &amp; Flow Calculator v${esc(C.VERSION)}</span></div>`);
+    const B = brand();
+    out.push(`<div class="brandline">${B.reportLogo ? `<img src="${esc(B.reportLogo)}" alt="${esc(B.name)}">` : B.wordmark}<span class="tag">${B.company} · TDH &amp; Flow Calculator v${esc(C.VERSION)}</span></div>`);
     out.push(`<div class="rhead"><div><h1>Pump Design Calculations</h1><div style="font-size:11pt;margin-top:2px">Total Dynamic Head &amp; Flow: ${esc(sysName)}</div>
       <div style="margin-top:8px;font-size:11pt"><b>${esc(info.name || 'Untitled project')}</b>${info.name2 ? '<br>' + esc(info.name2) : ''}</div>
       <div class="small">${[info.client && 'Owner: ' + esc(info.client), info.location && esc(info.location), info.permit && 'Permit/Job: ' + esc(info.permit)].filter(Boolean).join(' · ')}</div></div>
@@ -295,7 +297,7 @@
   function stamp() {
     const d = new Date(), pad = x => String(x).padStart(2, '0');
     const now = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    return `<div class="stamp">Calculated with the Hydro-Action TDH &amp; Flow Calculator, version ${esc(C.VERSION)} (released ${esc(C.RELEASE_DATE)}). Report generated ${now}.</div>`;
+    return `<div class="stamp">Calculated with the ${brand().calcName}, version ${esc(C.VERSION)} (released ${esc(C.RELEASE_DATE)}). Report generated ${now}.</div>`;
   }
 
   /** Documents that minor losses inside the distribution network are neglected, with the inlet velocity as justification. */

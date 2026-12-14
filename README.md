@@ -1,4 +1,4 @@
-# Hydro-Action TDH & Flow Calculator
+# TDH & Flow Calculator (Hydro-Action and SludgeHammer)
 
 Pump sizing (design flow + total dynamic head) for wastewater dispersal systems, with a printable calculation report.
 
@@ -44,8 +44,12 @@ Pumps are grouped by category on the Chart tab. The categories are high-head eff
 - To add a built-in pump, add an entry to `js/pump-data.js` with its category, manufacturer, hp, solids handling, order numbers, source document, and curve points.
 
 ## Branding
-The colors (blue #1B75BC / #5697D1, green #006738 / #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text) match hydro-action.com.
-The logo loads from `img/logo.svg` if that file exists. Otherwise it loads from hydro-action.com. With no internet connection, a text wordmark is shown, and the fonts fall back to Segoe UI.
+The calculator has two brands, Hydro-Action and SludgeHammer. The calculations, pumps, tests and version number are the same for both; only the names, logos and colors differ. The brand is picked from the web address in `js/brand.js`: a host name containing "sludgehammer" shows SludgeHammer, any other address shows Hydro-Action. Add `?brand=sludgehammer` or `?brand=hydroaction` to the address to see a brand on this computer.
+
+- **Hydro-Action:** colors (blue #1B75BC / #5697D1, green #006738 / #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text) match hydro-action.com. Logo: `img/logo.svg`, or the logo from hydro-action.com if that file is missing.
+- **SludgeHammer:** follows the SludgeHammer Graphic Standards Manual: orange PMS 151 (#F7941D) and black (#231F20), Arial text, "SludgeHammer®" on first use, company name SludgeHammer Group, Ltd. The app header uses the logotype (`img/sludgehammer-logotype.svg`); the report uses the full logo (`img/sludgehammer-logo.svg`) at 0.6 in high, above the manual's 1/2 in minimum. Both files are the vector artwork from SludgeHammer's `SludgeHammer-LOGO.pdf`, without the tagline. On screen, links and buttons use a darker orange (#B35F00) so text stays readable.
+
+To change a brand's names or logo files, edit its entry in `js/brand.js`. Its colors are in `css/app.css` under `html.brand-<id>`.
 
 ## Input checks
 Values that are valid but outside the usual range for onsite dispersal raise a **Check the input** caution in the results and the report. These catch typos and unit mix-ups, such as emitter spacing entered in feet instead of inches, emitter flow in gpm instead of gph, or a float drawdown height in feet. Nothing is blocked; if the value is correct, the caution can be ignored. The ranges are listed in `PLAUSIBLE` near the top of the checks in `js/calc.js` and should be reviewed by the engineer responsible for the tool.
@@ -82,6 +86,7 @@ The manufacturer spec sheets in `Pumps` are kept on the local computer only (the
 Run it after any change to the calculations, and before every release.
 
 ## Files
+- `js/brand.js`: brand (Hydro-Action or SludgeHammer) picked from the web address
 - `js/calc.js`: hydraulics engine (no UI code)
 - `js/report.js`: report generator
 - `js/chart.js`: SVG chart
