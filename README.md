@@ -58,18 +58,28 @@ Values that are valid but outside the usual range for onsite dispersal raise a *
 The version number and release date are set at the top of `js/calc.js` and printed in the app header, the report header, and the report footer, so a printed report can be traced to the calculator release that produced it. Exported project files record the version they were saved with. `CHANGELOG.md` lists each release and the release procedure.
 
 ## Publishing
-The source is at https://github.com/Hydro-Action/tdh-calculator (public). GitHub Pages publishes the `main` branch to https://hydro-action.github.io/tdh-calculator/ about a minute after each push. Users get the new version the next time they load the page.
+The same files are published to two sites:
+
+| Site | Address | Repository | How it publishes |
+|---|---|---|---|
+| Hydro-Action | https://hydro-action.github.io/tdh-calculator/ | https://github.com/Hydro-Action/tdh-calculator | GitHub Pages from the `main` branch |
+| SludgeHammer | https://calc.sludgehammer.net | https://github.com/Hydro-Action/sludgehammer-calculator | GitHub Actions (`.github/workflows/sludgehammer-pages.yml`) on each push to `main` |
+
+Both repositories are public and hold identical files; `js/brand.js` picks the brand from the address. In this folder the Hydro-Action repository is the git remote `origin` and the SludgeHammer repository is the remote `sludgehammer`. Each site updates about a minute after a push, and users get the new version the next time they load the page.
 
 To publish a change (a new pump, a fix):
 1. Make the change and run `tests/run.html`. All checks must pass.
 2. Follow the release steps in `CHANGELOG.md` (version number, `?v=` links, changelog entry).
-3. Commit and push:
+3. Commit and push to both repositories:
    ```
    git add -A
    git commit -m "Describe the change"
    git tag v1.0.1
-   git push --follow-tags
+   git push origin main --follow-tags
+   git push sludgehammer main --follow-tags
    ```
+The SludgeHammer address needs a DNS record at the sludgehammer.net DNS host: type `CNAME`, name `calc`, value `hydro-action.github.io`. The SludgeHammer repository's Settings → Pages has the source set to "GitHub Actions", the custom domain `calc.sludgehammer.net`, and "Enforce HTTPS" on.
+
 To work on a change without publishing it, commit on a separate branch (`git switch -c my-change`) and merge it into `main` when it is ready.
 
 The manufacturer spec sheets in `Pumps` are kept on the local computer only (they are listed in `.gitignore`), because they are the manufacturers' documents. `js/pump-data.js` records the source document for each built-in pump.

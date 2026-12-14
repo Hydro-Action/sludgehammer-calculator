@@ -10,12 +10,12 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag v1.0.1`), and push (`git push --follow-tags`). GitHub Pages publishes the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag v1.0.1`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
 
 ## Unreleased
 No calculated value changes.
 
-- SludgeHammer brand. The same calculator shows SludgeHammer names, logo and colors when opened from a SludgeHammer web address, and Hydro-Action otherwise (`js/brand.js`). The report header, the "Calculated with" stamp, the page title and the Start page use the brand's names. Saved projects and exported files are the same for both brands.
+- SludgeHammer brand. The same calculator shows SludgeHammer names, logo and colors when opened from a SludgeHammer web address, and Hydro-Action otherwise (`js/brand.js`). The report header, the "Calculated with" stamp, the page title and the Start page use the brand's names. Saved projects and exported files are the same for both brands. The SludgeHammer site is published from a second repository (Hydro-Action/sludgehammer-calculator) at https://calc.sludgehammer.net.
 
 ## 2.0.0 (2026-11-20)
 Major version: TDH results change for designs with a manifold or spray header (inlet tee added).

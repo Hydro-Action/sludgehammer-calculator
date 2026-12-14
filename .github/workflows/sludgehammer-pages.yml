@@ -1,0 +1,35 @@
+# Publishes the SludgeHammer site (https://calc.sludgehammer.net) from the Hydro-Action/sludgehammer-calculator
+# repository. The same files are pushed to both repositories; js/brand.js shows the SludgeHammer brand because of
+# the host name. This job does nothing in Hydro-Action/tdh-calculator, which GitHub Pages publishes from the
+# main branch directly.
+name: Publish SludgeHammer site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'Hydro-Action/sludgehammer-calculator'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v5
