@@ -478,14 +478,17 @@
     });
   }
 
-  // ------------------------------------------------------------ release: index.html cache-busting matches the version
+  // ------------------------------------------------------------ release: page cache-busting matches the version
+  // index.html (TDH & Flow Calculator) and design.html (SludgeHammer Design Calculator).
   function runRelease() {
-    let html = '';
-    try { const x = new XMLHttpRequest(); x.open('GET', '../index.html', false); x.send(); html = x.status === 200 ? x.responseText : ''; } catch (e) { html = ''; }
-    if (!html) { note('release', 'could not read index.html to check the ?v= links'); return; }
-    const links = html.match(/(?:src|href)="(?:js|css)\/[^"]+"/g) || [];
-    check(links.length >= 7, 'release', `expected 7 local script/style links in index.html, found ${links.length}`);
-    links.forEach(l => check(l.includes('?v=' + C.VERSION + '"'), 'release', `${l} in index.html does not end in ?v=${C.VERSION} (VERSION in js/calc.js)`));
+    for (const [page, min] of [['index.html', 9], ['design.html', 3]]) {
+      let html = '';
+      try { const x = new XMLHttpRequest(); x.open('GET', '../' + page, false); x.send(); html = x.status === 200 ? x.responseText : ''; } catch (e) { html = ''; }
+      if (!html) { note('release', `could not read ${page} to check the ?v= links`); continue; }
+      const links = html.match(/(?:src|href)="(?:js|css)\/[^"]+"/g) || [];
+      check(links.length >= min, 'release', `expected ${min} local script/style links in ${page}, found ${links.length}`);
+      links.forEach(l => check(l.includes('?v=' + C.VERSION + '"'), 'release', `${l} in ${page} does not end in ?v=${C.VERSION} (VERSION in js/calc.js)`));
+    }
   }
 
   // Brand selection by web address, and brand names in the report.

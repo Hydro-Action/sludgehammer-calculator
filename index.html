@@ -8,11 +8,22 @@
   <script src="js/brand.js?v=2.0.0"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Source+Sans+3:wght@400;600;700&family=Fira+Sans:wght@400;500;700;800&display=swap">
   <!-- ?v= on the CSS and script links must match VERSION in js/calc.js (the test suite checks this). Changing it makes browsers load the new files after a release. -->
   <link rel="stylesheet" href="css/app.css?v=2.0.0">
+  <link rel="stylesheet" href="css/sh-site.css?v=2.0.0">
 </head>
 <body>
+  <!-- SludgeHammer site header (hidden on the Hydro-Action brand): logo and switch between the two SludgeHammer calculators -->
+  <div class="sh-top no-print">
+    <div class="sh-top-wrap">
+      <a href="https://sludgehammer.net/" aria-label="SludgeHammer website"><img class="sh-logo" src="img/sludgehammer-web-logo.svg" alt="SludgeHammer"></a>
+      <nav class="sh-tools" aria-label="SludgeHammer calculators">
+        <a href="design.html" data-keep-query>Treatment Design</a>
+        <a href="./" data-keep-query aria-current="page">Pump TDH &amp; Flow</a>
+      </nav>
+    </div>
+  </div>
   <header class="appbar no-print">
     <div class="brand">
       <!-- Logo and fallback text wordmark are set by js/brand.js -->
@@ -44,6 +55,7 @@
     <section class="page" id="page-chart"></section>
     <section class="page" id="page-report"></section>
   </main>
+  <footer class="sh-foot no-print">© 2026 SludgeHammer, a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net</footer>
 
   <input type="file" id="fileOpen" accept=".json,.tdh,application/json" hidden>
   <input type="file" id="pumpImport" accept=".json,application/json" hidden>
@@ -56,5 +68,6 @@
   <script src="js/diagram.js?v=2.0.0"></script>
   <script src="js/report.js?v=2.0.0"></script>
   <script src="js/app.js?v=2.0.0"></script>
+  <script src="js/sh-site.js?v=2.0.0"></script>
 </body>
 </html>

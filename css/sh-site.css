@@ -1,0 +1,18 @@
+/* SludgeHammer site header, shared by design.html (Design Calculator) and index.html (TDH & Flow
+   Calculator, SludgeHammer brand). White bar with the sludgehammer.net logo and a switch between the
+   two calculators. Hidden on the Hydro-Action brand. */
+.sh-top { background: #fff; color: #111; border-bottom: 1px solid #e4e5e6; padding: 12px max(5vw, 16px); font-family: "Fira Sans", -apple-system, "Segoe UI", Roboto, sans-serif; }
+html.brand-hydroaction .sh-top { display: none; }
+.sh-top-wrap { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.sh-logo { height: 52px; width: auto; display: block; }
+.sh-tools { display: inline-flex; border: 1px solid #d5d8d9; border-radius: 8px; overflow: hidden; }
+.sh-tools a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; font-size: 15px; color: #111; text-decoration: none; background: #fff; }
+.sh-tools a + a { border-left: 1px solid #d5d8d9; }
+.sh-tools a:hover { background: #fdf0e1; }
+.sh-tools a[aria-current="page"] { background: #f7982a; color: #111; font-weight: 500; }
+.sh-tools a:focus-visible { outline: 2px solid #f7982a; outline-offset: -2px; }
+@media (max-width: 600px) { .sh-logo { height: 40px; } .sh-tools a { padding: 0 12px; font-size: 14px; } }
+@media print { .sh-top { display: none !important; } }
+.sh-foot { background: #000; color: #8c9496; font: 13px/1.5 "Fira Sans", -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px max(5vw, 16px); }
+html.brand-hydroaction .sh-foot { display: none; }
+@media print { .sh-foot { display: none !important; } }

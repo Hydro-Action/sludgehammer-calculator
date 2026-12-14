@@ -47,7 +47,15 @@ Pumps are grouped by category on the Chart tab. The categories are high-head eff
 The calculator has two brands, Hydro-Action and SludgeHammer. The calculations, pumps, tests and version number are the same for both; only the names, logos and colors differ. The brand is picked from the web address in `js/brand.js`: a host name containing "sludgehammer" shows SludgeHammer, any other address shows Hydro-Action. Add `?brand=sludgehammer` or `?brand=hydroaction` to the address to see a brand on this computer.
 
 - **Hydro-Action:** colors (blue #1B75BC / #5697D1, green #006738 / #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text) match hydro-action.com. Logo: `img/logo.svg`, or the logo from hydro-action.com if that file is missing.
-- **SludgeHammer:** follows the SludgeHammer Graphic Standards Manual: orange PMS 151 (#F7941D) and black (#231F20), Arial text, "SludgeHammer®" on first use, company name SludgeHammer Group, Ltd. The app header uses the logotype (`img/sludgehammer-logotype.svg`); the report uses the full logo (`img/sludgehammer-logo.svg`) at 0.6 in high, above the manual's 1/2 in minimum. Both files are the vector artwork from SludgeHammer's `SludgeHammer-LOGO.pdf`, without the tagline. On screen, links and buttons use a darker orange (#B35F00) so text stays readable.
+- **SludgeHammer:** matches sludgehammer.net and the SludgeHammer Design Calculator: orange #F7982A, black #111, slate #4B5557, Fira Sans, "SludgeHammer®" on first use, company name SludgeHammer Group, Ltd. Logo: `img/sludgehammer-web-logo.svg` (the sludgehammer.net logo), printed at 0.6 in high in the report, above the graphic standards' 1/2 in minimum. Orange is used for fills, rules and text on black; links on white use a darker orange (#9A5200) so text stays readable.
+
+### SludgeHammer site: two calculators
+The SludgeHammer site has two calculators with the same header (`css/sh-site.css`, `js/sh-site.js`): a white bar with the logo and a switch between **Treatment Design** and **Pump TDH & Flow**, and a black footer.
+
+- `design.html` + `js/design.js`: SludgeHammer Design Calculator (ABG count, airflow, treatment zone volumes, grease interceptor). Its page styles are inside `design.html`. Its PDF is built with jsPDF and jsPDF-AutoTable, loaded from cdnjs. Inputs are kept in the browser under the key `shcalc1`.
+- `index.html`: this TDH & Flow Calculator, shown in the SludgeHammer look.
+
+The header and footer are hidden on the Hydro-Action brand. On this computer, open `http://localhost:8765/design.html?brand=sludgehammer`; the switch keeps `?brand=` on its links.
 
 To change a brand's names or logo files, edit its entry in `js/brand.js`. Its colors are in `css/app.css` under `html.brand-<id>`.
 
@@ -97,6 +105,9 @@ Run it after any change to the calculations, and before every release.
 
 ## Files
 - `js/brand.js`: brand (Hydro-Action or SludgeHammer) picked from the web address
+- `design.html`, `js/design.js`: SludgeHammer Design Calculator
+- `css/sh-site.css`, `js/sh-site.js`: SludgeHammer site header (logo, calculator switch) and footer
+- `img/sludgehammer-web-logo.svg`: SludgeHammer logo (from sludgehammer.net)
 - `js/calc.js`: hydraulics engine (no UI code)
 - `js/report.js`: report generator
 - `js/chart.js`: SVG chart

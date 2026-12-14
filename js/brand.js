@@ -20,10 +20,10 @@
       name: 'SludgeHammer',
       company: 'SludgeHammer Group, Ltd.',
       calcName: 'SludgeHammer&reg; TDH &amp; Flow Calculator',
-      logo: 'img/sludgehammer-logotype.svg',
+      logo: 'img/sludgehammer-web-logo.svg',
       logoFallback: '',
-      reportLogo: 'img/sludgehammer-logo.svg',
-      wordmark: '<span class="wordmark wm-sh">SludgeHammer&reg;</span>',
+      reportLogo: 'img/sludgehammer-web-logo.svg',
+      wordmark: '<span class="wordmark wm-sh">SludgeHammer&reg;</span>',   // the logo is in the white site header (css/sh-site.css)
     },
   };
 

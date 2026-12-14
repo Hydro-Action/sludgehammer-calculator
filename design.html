@@ -1,0 +1,450 @@
+<!doctype html>
+<!--
+  SludgeHammer Design Calculator
+  SludgeHammer, a subsidiary of AK Industries
+  https://sludgehammer.net
+
+  Sizes SludgeHammer aerobic bacterial generators (ABGs) and treatment zones
+  for residential and commercial wastewater systems.
+
+  Design basis (see Sources & Limitations on the page):
+    - Oxygen: 1.5 lb O2/lb BOD5 applied + 4.6 lb O2/lb TKN removed, 10% reserve
+    - Aeration: SOTE 2.5%/ft of diffuser submersion, alpha 0.4
+    - Treatment zone: larger of 24 h retention and 15 lb BOD5/1,000 ft3/day
+    - ABG count: larger of oxygen demand and floor coverage
+      (1 S-86 per 1,000 gal at 5 ft depth)
+    - Grease interceptor: larger of 2.5 h peak-hour retention and grease
+      storage between pump-outs, 750 gal minimum
+
+  This page and the pump TDH & Flow Calculator (index.html) share the SludgeHammer
+  site header and look (css/sh-site.css). The same file is published on the
+  Hydro-Action site but is not linked there.
+
+  For design guidance only. Final designs must meet local regulations.
+  (c) 2026 SludgeHammer. SludgeHammer is a registered trademark.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SludgeHammer® Design Calculator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
+    <link rel="stylesheet" href="css/sh-site.css?v=2.0.0" />
+    <style>
+      /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
+         Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
+         Type: Fira Sans (as on sludgehammer.net). Layout: inputs, then results. */
+      :root {
+        color-scheme: light;   /* light only, to match the TDH & Flow Calculator */
+        --bg: light-dark(#f4f5f6, #1e2122);
+        --panel: light-dark(#ffffff, #292c2d);
+        --ink: light-dark(#111111, #f2f2f2);
+        --mute: light-dark(#4b5557, #a3abad);
+        --rule: light-dark(#d5d8d9, #454b4d);
+        --field: light-dark(#ffffff, #1c1e1f);
+        --acc: #f7982a;
+        --black: #111111;
+        --ok: light-dark(#0a7a4b, #3ccf8e);
+        --bad: light-dark(#c4161c, #ff6b6b);
+        --warn: light-dark(#a35a00, #ffb347);
+        --water: light-dark(#2b6f8f, #5fb3d6);
+      }
+      :root[data-theme="light"] { color-scheme: light; }
+      :root[data-theme="dark"] { color-scheme: dark; }
+      * { box-sizing: border-box; min-width: 0; }
+      html, body { margin: 0; }
+      html { scroll-padding-top: 64px; }
+      body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Fira Sans", -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+      .band { padding: clamp(20px, 3vw, 40px) max(5vw, 16px); }
+      .wrap { max-width: 1240px; margin: 0 auto; }
+      h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.08; letter-spacing: -0.01em; margin: 0; font-weight: 800; text-wrap: balance; }
+      h2 { font-size: 20px; margin: 0 0 12px; font-weight: 500; }
+      .mute { color: var(--mute); }
+      .small { font-size: 13px; }
+      .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+      button { font: inherit; font-size: 15px; min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; }
+      button:hover { border-color: var(--ink); }
+      button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+      button.pri { background: var(--acc); color: #111; border-color: var(--acc); font-weight: 500; }
+      button.pri:hover { border-color: #111; }
+      input, select { font: inherit; font-size: 16px; min-height: 40px; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink); width: 100%; }
+      input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+      input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; accent-color: var(--acc); }
+      .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { padding: 7px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
+      th { font-size: 13px; font-weight: 500; color: var(--mute); }
+      td.r, th.r { text-align: right; }
+      .scroll { overflow-x: auto; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+      .head { background: #111; color: #fff; }
+      .head .wrap { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: end; justify-content: space-between; }
+      .head h1 span { color: var(--acc); }
+      .head p { color: #c9cfd0; }
+      .proj { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; width: min(460px, 100%); }
+      .proj label { font-size: 13px; color: #c9cfd0; }
+      .head input { background: #1f1f1f; border-color: #3a3f40; color: #fff; }
+      .head button:not(.pri) { background: transparent; color: #fff; border-color: #5a6163; }
+      .head button:not(.pri):hover { border-color: #fff; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+      .st { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 14px; }
+      .st small { font-size: 15px; font-weight: 400; color: var(--mute); margin-left: 10px; }
+      .sec2 { margin-top: clamp(28px, 4vw, 44px); }
+      .ingrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+      .f2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .fld label { display: block; font-size: 14px; margin-bottom: 4px; }
+      .fld .u { font-size: 13px; color: var(--mute); }
+      .inf td input { max-width: 120px; margin-left: auto; display: block; }
+      .chk { display: flex; gap: 10px; align-items: center; font-size: 15px; margin-top: 12px; }
+      .gi[hidden], [hidden] { display: none !important; }
+      .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; margin: 4px 0 14px; }
+      .seg label { position: relative; padding: 10px 16px; cursor: pointer; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+      .seg label + label { border-left: 1px solid var(--rule); }
+      .seg input { position: absolute; opacity: 0; pointer-events: none; }
+      .seg label:has(input:checked) { background: var(--acc); color: #111; font-weight: 500; }
+      .seg label:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: -2px; }
+      .estcalc { font-size: 14px; color: var(--mute); margin: 4px 0 12px; }
+      .zvt td input { max-width: 140px; margin-left: auto; display: block; }
+      .zvt td { vertical-align: middle; }
+      .zh .rec { font-size: 13px; font-weight: 500; color: var(--mute); margin-left: 8px; }
+      .typ td input { max-width: 90px; margin-left: auto; display: block; min-height: 36px; }
+      tr.dim td { opacity: 0.4; }
+      tr.dim input { pointer-events: none; }
+      .sbar { position: sticky; top: 0; z-index: 5; background: #111; color: #fff; border-bottom: 3px solid var(--acc); padding: 8px max(5vw, 16px); }
+      .sbar .wrap { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; font-size: 15px; }
+      .sbar b { color: var(--acc); font-size: 18px; }
+      .sbar a { color: #fff; margin-left: auto; font-size: 14px; }
+      .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; align-items: end; }
+      .big { font-size: clamp(64px, 9vw, 104px); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; color: var(--acc); }
+      .res { background: #111; color: #fff; border-color: #111; border-top: 4px solid var(--acc); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px 32px; align-items: center; }
+      .res .mute, .res .figs span { color: #c9cfd0; }
+      .res .status[data-s="ok"] { color: #3ccf8e; }
+      .res .status[data-s="bad"] { color: #ff6b6b; }
+      .res .status[data-s="warn"] { color: var(--acc); }
+      .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; border-left: 1px solid #3a3f40; padding-left: 28px; }
+      .figs b { display: block; font-size: 26px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+      .figs span { font-size: 13px; color: var(--mute); }
+      .status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 500; border: 1px solid currentColor; }
+      .train { display: grid; gap: 0; }
+      .zc { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 16px; position: relative; padding-bottom: 16px; }
+      .zc:not(:last-child)::after { content: ""; position: absolute; left: 21px; top: 44px; bottom: 0; width: 3px; background: var(--acc); }
+      .zc.off:not(:last-child)::after { background: var(--rule); }
+      .zn { width: 44px; height: 44px; border-radius: 50%; background: var(--acc); color: #111; font-weight: 800; font-size: 19px; display: grid; place-items: center; }
+      .zc.off .zn { background: var(--rule); color: var(--mute); }
+      .zb { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; }
+      .zh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; }
+      .zh h3 { margin: 0; font-size: 19px; font-weight: 700; }
+      .zh .v { font-size: 26px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .zh .v small { font-size: 14px; font-weight: 400; color: var(--mute); }
+      .zc.off .zh .v { font-size: 15px; font-weight: 500; color: var(--mute); }
+      .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 20px; margin: 10px 0 0; }
+      .kv div { border-top: 1px solid var(--rule); padding-top: 6px; }
+      .kv dt { font-size: 13px; color: var(--mute); }
+      .kv dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+      .zb .d { font-size: 13px; color: var(--mute); margin: 10px 0 0; }
+      .o2 { margin-top: 14px; }
+      .o2 h4 { margin: 0 0 8px; font-size: 15px; font-weight: 500; }
+      .ztot { display: flex; justify-content: space-between; gap: 12px; margin-left: 60px; padding: 14px 18px; background: #111; color: #fff; border-radius: 10px; font-weight: 700; font-size: 19px; }
+      .ztot .num { color: var(--acc); }
+      .bar { display: flex; height: 28px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--rule) 50%, transparent); }
+      .bar i { display: block; height: 100%; transition: width 0.35s ease; }
+      .scale { position: relative; margin-top: 6px; height: 30px; }
+      .tick { position: absolute; top: 0; border-left: 2px solid var(--ink); height: 30px; padding-left: 6px; font-size: 13px; white-space: nowrap; transition: left 0.35s ease; }
+      .tick.flip { border-left: 0; border-right: 2px solid var(--ink); padding: 0 6px 0 0; transform: translateX(-100%); }
+      .key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-top: 6px; }
+      .key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+      .two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+      .chk-t td:last-child { white-space: nowrap; }
+      .warns { margin: 0; padding-left: 18px; font-size: 15px; }
+      .warns li { margin: 6px 0; }
+      details.panel > summary { cursor: pointer; font-size: 20px; font-weight: 500; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+      details.panel > summary::after { content: "Show"; font-size: 14px; font-weight: 500; color: #111; background: var(--acc); border-radius: 6px; padding: 6px 12px; }
+      details.panel[open] > summary::after { content: "Hide"; }
+      details.panel > summary::-webkit-details-marker { display: none; }
+      .models td input { min-height: 36px; }
+      .cgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+      .ci { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+      .ci small { display: block; font-size: 13px; color: var(--mute); }
+      .ci input { min-height: 36px; }
+      .calc .sym { display: block; font-size: 12px; line-height: 1.3; color: var(--mute); opacity: 0.85; margin-bottom: 2px; }
+      .calc td:nth-child(2) { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .calc td:nth-child(3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 500; }
+      .calc tr.sec td { font-weight: 500; padding-top: 16px; border-bottom: 2px solid var(--acc); }
+      .src { font-size: 14px; color: #c9cfd0; columns: 2 320px; column-gap: 32px; }
+      .src p { margin: 0 0 10px; break-inside: avoid; }
+      .foot { background: #000; color: #fff; }
+      .foot h2 { color: var(--acc); }
+      .foot .fine { font-size: 13px; color: #8c9496; margin: 16px 0 0; border-top: 1px solid #2e3233; padding-top: 12px; }
+
+      @media (max-width: 1060px) { .cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 860px) {
+        .res { grid-template-columns: minmax(0, 1fr); }
+        .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 0; padding-left: 0; border-top: 1px solid #3a3f40; padding-top: 14px; }
+        .two { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 600px) {
+        .cgrid, .ingrid, .f2, .proj { grid-template-columns: minmax(0, 1fr); }
+        table { font-size: 14px; }
+        th, td { padding: 6px 4px; }
+        .zc { grid-template-columns: 34px minmax(0, 1fr); gap: 0 10px; }
+        .zn { width: 34px; height: 34px; font-size: 16px; }
+        .zc:not(:last-child)::after { left: 16px; top: 34px; }
+        .ztot { margin-left: 0; }
+        .sbar a { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sh-top">
+      <div class="sh-top-wrap">
+        <a href="https://sludgehammer.net/" aria-label="SludgeHammer website"><img class="sh-logo" src="img/sludgehammer-web-logo.svg" alt="SludgeHammer" /></a>
+        <nav class="sh-tools" aria-label="SludgeHammer calculators">
+          <a href="design.html" data-keep-query aria-current="page">Treatment Design</a>
+          <a href="./" data-keep-query>Pump TDH &amp; Flow</a>
+        </nav>
+      </div>
+    </div>
+    <header class="band head">
+      <div class="wrap">
+        <div>
+          <h1>SludgeHammer<sup style="font-size: 0.4em; font-weight: 500">®</sup> <span>Design Calculator</span></h1>
+          <p style="margin: 10px 0 0; max-width: 62ch">
+            Sizes SludgeHammer Aerobic Bacterial Generators (ABGs), airflow and treatment zones from the design flow and wastewater strength, for single homes through commercial sites. For design guidance only. Final designs must meet local regulations.
+          </p>
+        </div>
+        <div>
+          <div class="proj">
+            <label>Project<input id="p_name" type="text" placeholder="Project name" /></label>
+            <label>Date<input id="p_date" type="text" placeholder="Month Day, Year" /></label>
+          </div>
+          <div class="actions">
+            <button class="pri" id="pdfBtn" type="button">Download PDF</button>
+            <button id="copyBtn" type="button">Copy Summary</button>
+            <button id="resetBtn" type="button">Reset to Defaults</button>
+            <span id="copyMsg" class="small" style="align-self: center; color: #c9cfd0"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="sbar" aria-live="polite"><div class="wrap" id="sbar"></div></div>
+
+    <section class="band" aria-label="Design inputs">
+      <div class="wrap">
+        <h2 class="st">Project Inputs</h2>
+        <div class="ingrid">
+          <div class="panel">
+            <h2>Application &amp; Design Flow</h2>
+            <div class="fld">
+              <label for="app">Application</label><select id="app">
+                <option value="res1">Residential, single home</option>
+                <option value="resm">Residential, multi-family / community</option>
+                <option value="food">Commercial, food service</option>
+                <option value="com">Commercial, other</option>
+              </select>
+            </div>
+            <div style="margin-top: 14px; font-size: 14px">Design flow is</div>
+            <div class="seg" role="radiogroup" aria-label="Design flow basis">
+              <label><input type="radio" name="fmode" id="fm_known" value="known" /> Known</label><label><input type="radio" name="fmode" id="fm_est" value="est" /> Estimated</label>
+            </div>
+            <div id="estbox">
+              <div class="fld" id="usebox" style="margin-bottom: 12px">
+                <label for="est_use">Facility use</label><select id="est_use"></select>
+              </div>
+              <div class="f2">
+                <div class="fld"><label for="est_n" id="est_nl">Bedrooms</label><input id="est_n" type="number" min="0" step="1" /></div>
+                <div class="fld"><label for="est_gpd" id="est_gl">GPD per bedroom</label><input id="est_gpd" type="number" min="0" step="1" /></div>
+              </div>
+              <p class="estcalc" id="estcalc"></p>
+            </div>
+            <div class="fld">
+              <label for="flow">Design flow <span class="u">GPD</span></label><input id="flow" type="number" min="0" step="1" />
+            </div>
+            <p class="small mute" style="margin: 10px 0 0">Estimating rates are typical values. Check your local code.</p>
+          </div>
+
+          <div class="panel">
+            <h2>Wastewater Strength</h2>
+            <div style="font-size: 14px">Wastewater strengths are</div>
+            <div class="seg" role="radiogroup" aria-label="Influent data source">
+              <label><input type="radio" name="src" id="src_lab" value="lab" /> Sampled</label><label><input type="radio" name="src" id="src_typ" value="typ" /> Typical for application</label>
+            </div>
+            <div class="f2">
+              <div class="fld"><label for="alk">Influent alkalinity <span class="u">mg/L as CaCO₃</span></label><input id="alk" type="number" min="0" step="1" /></div>
+            </div>
+            <div class="scroll" style="margin-top: 14px">
+              <table class="inf">
+                <thead><tr><th>Parameter</th><th class="r">Influent, mg/L</th><th class="r">Effluent target, mg/L</th></tr></thead>
+                <tbody>
+                  <tr><td>BOD₅</td><td><input id="bod_in" type="number" min="0" /></td><td><input id="bod_out" type="number" min="0" /></td></tr>
+                  <tr><td>TSS</td><td><input id="tss_in" type="number" min="0" /></td><td><input id="tss_out" type="number" min="0" /></td></tr>
+                  <tr><td>FOG</td><td><input id="fog_in" type="number" min="0" /></td><td><input id="fog_out" type="number" min="0" /></td></tr>
+                  <tr id="row_tkn"><td>TKN</td><td><input id="tkn_in" type="number" min="0" /></td><td><input id="tkn_out" type="number" min="0" /></td></tr>
+                  <tr id="row_tn"><td>Total N (TN)</td><td class="r num mute" id="tn_in_show"></td><td><input id="tn_out" type="number" min="0" /></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <label class="chk"><input id="nit" type="checkbox" /> Design for nitrification</label>
+            <label class="chk"><input id="den" type="checkbox" /> Design for denitrification</label>
+            <label class="chk" id="combinebox" style="margin-left: 32px"><input id="combine" type="checkbox" /> Primary settling tank is also the anoxic zone</label>
+            <p class="small mute" id="infnote" style="margin: 10px 0 0"></p>
+          </div>
+
+          <div class="panel">
+            <h2>SludgeHammer Models</h2>
+            <div class="f2">
+              <div class="fld" style="grid-column: 1/-1"><label for="model">ABG model</label><select id="model"></select></div>
+              <div class="fld"><label for="depthIn">Tank depth <span class="u">in</span></label><input id="depthIn" type="number" min="0" step="1" /></div>
+              <div class="fld"><label for="res">Oxygen design reserve <span class="u">%</span></label><input id="res" type="number" min="0" step="1" /></div>
+            </div>
+            <p class="estcalc" id="subcalc" style="margin: 10px 0 0"></p>
+            <p class="small mute" style="margin: 6px 0 0">
+              Each Aerobic Bacterial Generator (ABG) supplies the air and grows the bacteria that treat the wastewater. Airflow is delivered air at operating pressure.
+            </p>
+          </div>
+
+          <div class="panel">
+            <h2>Grease Interceptor</h2>
+            <label class="chk" style="margin-top: 0"><input id="fogon" type="checkbox" /> Size a grease interceptor</label>
+            <p class="small mute" id="fognote" style="margin: 6px 0 0"></p>
+            <div class="gi" id="gibox">
+              <div class="f2" style="margin-top: 12px">
+                <div class="fld"><label for="gi_hours">Hours of operation per day</label><input id="gi_hours" type="number" min="1" max="24" step="1" /></div>
+                <div class="fld"><label for="gi_pump">Pump-out interval <span class="u">days</span></label><input id="gi_pump" type="number" min="1" step="1" /></div>
+              </div>
+              <p class="small mute" id="ginote" style="margin: 10px 0 0">
+                Keeps fats, oils and grease out of the treatment zone. Sized for peak-hour retention or grease storage between pump-outs, whichever is larger. Recommended when influent FOG is above the trigger level in Design Settings.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel" style="grid-column: 1/-1">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px">
+              <h2>Zone Volumes</h2>
+              <button type="button" id="zvReset">Reset to Recommended</button>
+            </div>
+            <div class="scroll">
+              <table class="zvt">
+                <thead><tr><th>Zone</th><th class="r">Recommended, gal</th><th class="r">Design volume, gal</th><th class="r">Retention, h</th><th>Status</th></tr></thead>
+                <tbody id="zvtab"></tbody>
+              </table>
+            </div>
+            <p class="small mute" style="margin: 10px 0 0">
+              Enter a tank size to see its effect on the results. Leave a box blank to use the recommended volume. Grease interceptor retention is at peak flow. All other zones are at average flow.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top: 0" aria-label="Results">
+      <div class="wrap">
+        <h2 class="st">SludgeHammer System</h2>
+        <div class="panel res">
+          <div class="hero">
+            <div class="big num" id="r_n">0</div>
+            <div>
+              <div style="font-size: 20px; font-weight: 500" id="r_nlabel">ABG units</div>
+              <div class="mute small" id="r_nsub"></div>
+              <div style="margin-top: 8px"><span class="status" id="r_status"></span></div>
+            </div>
+          </div>
+          <div class="figs">
+            <div><b id="r_cfm">0</b><span>Required airflow, CFM</span></div>
+            <div><b id="r_lpm">0</b><span>Supplied airflow, CFM</span></div>
+            <div><b id="r_vol">0</b><span>Total system volume, gal</span></div>
+            <div><b id="r_hrt">0</b><span>Total retention time, h</span></div>
+          </div>
+        </div>
+
+        <div class="sec2" id="train-sec">
+          <h2 class="st">Treatment Train<small>From inlet to discharge</small></h2>
+          <div class="train" id="train"></div>
+          <div class="ztot"><span>Total system volume</span><span class="num" id="ztot"></span></div>
+          <p class="small mute" style="margin: 8px 0 0 60px">Volumes are minimum working volumes. Tank count and layout are up to the designer.</p>
+        </div>
+
+        <div class="sec2">
+          <h2 class="st">Effluent Quality</h2>
+          <div class="two">
+            <div class="panel">
+              <h2>Treatment Results</h2>
+              <div class="scroll">
+                <table class="chk-t">
+                  <thead><tr><th>Parameter</th><th class="r">Load in, lb/day</th><th class="r">Removal</th><th>Status</th></tr></thead>
+                  <tbody id="effl"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Design Notes</h2>
+              <ul class="warns" id="warns"></ul>
+              <p class="small mute" id="nonotes" style="margin: 0">No design notes.</p>
+            </div>
+          </div>
+        </div>
+
+        <details class="panel sec2" id="calcbox">
+          <summary>Calculation Details</summary>
+          <div class="scroll" style="margin-top: 12px">
+            <table class="calc">
+              <thead><tr><th>Step</th><th>Equation</th><th class="r">Result</th></tr></thead>
+              <tbody id="calc"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <div class="sec2">
+          <h2 class="st">Design Reference</h2>
+          <div class="panel">
+            <h2>SludgeHammer ABG Models</h2>
+            <div class="scroll">
+              <table class="models">
+                <thead><tr><th>Model</th><th>Air source</th><th class="r">Rated airflow, L/min</th><th class="r">Treatment zone per unit, gal</th><th class="r">Minimum depth of tank, in</th><th class="r">Diffuser height off floor, in</th><th></th></tr></thead>
+                <tbody id="models"></tbody>
+              </table>
+            </div>
+            <div class="actions"><button id="addModel" type="button">Add model</button></div>
+          </div>
+          <div class="panel" style="margin-top: 20px">
+            <h2>Design Settings</h2>
+            <div class="cgrid" id="consts"></div>
+            <p class="small mute" style="margin: 12px 0 0">Adjust to suit local requirements.</p>
+            <details style="margin-top: 16px">
+              <summary style="cursor: pointer; font-weight: 500; min-height: 32px">Fixed Values</summary>
+              <div class="scroll" style="margin-top: 8px">
+                <table class="fixed">
+                  <thead><tr><th>Value</th><th class="r">Used</th><th>Unit</th><th>Basis</th></tr></thead>
+                  <tbody id="fixedtab"></tbody>
+                </table>
+              </div>
+              <p class="small mute" style="margin: 8px 0 0">Also fixed: wastewater correction α = 0.4.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+    <footer class="band foot">
+      <div class="wrap">
+        <h2>Sources &amp; Limitations</h2>
+        <div class="src">
+          <p><b>Aeration:</b> D. Wickham, SludgeHammer aeration data. SOTE 2.5% per foot of submersion and 0.01694 lb O₂ per ft³ of air.</p>
+          <p><b>Wastewater correction:</b> A. Blodig, <i>Design of High Strength Waste Treatment Systems for Food Service Facilities</i>. α = 0.40, used for all applications.</p>
+          <p><b>Oxygen demand and loading:</b> extended aeration design standards. 1.5 lb O₂/lb BOD₅ applied to the treatment zone after 25% septic tank removal, 4.6 lb O₂/lb TKN removed, 15 lb BOD₅/1,000 ft³·day and 24 h minimum retention. Design flow and loads are peak daily values.</p>
+          <p><b>Grease interceptor:</b> 2.5 h retention per UPC Appendix H, with pump-out at 25% of volume.</p>
+          <p><b>Limitations:</b> Assumes buried tanks with wastewater at or above 50 °F. Airflow is the compressor's delivered rate at operating pressure. Confirm mixing, solids handling and local code requirements before final design.</p>
+        </div>
+        <p class="fine">© 2026 SludgeHammer, a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net</p>
+      </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="js/sh-site.js?v=2.0.0"></script>
+    <script src="js/design.js?v=2.0.0"></script>
+  </body>
+</html>
