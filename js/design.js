@@ -379,7 +379,7 @@
               n: "Grease Interceptor",
               v: 0,
               off: true,
-              d: `Not required: influent FOG ${f(+S.fog_in)} mg/L is at or below ${f(c.fogpre)} mg/L`,
+              d: `Not required. Influent FOG ${f(+S.fog_in)} mg/L is at or below ${f(c.fogpre)} mg/L.`,
               kv: [],
             },
       );
@@ -515,7 +515,7 @@
       const m = S.models[S.model] || S.models[0];
       S.depth = (+S.depthIn || 0) / 12;
       S.sub = Math.max(0, (+S.depthIn || 0) - (+m.cl || 0));
-      $("subcalc").textContent = `Diffuser submersion: ${f(+S.depthIn)} in depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in`;
+      $("subcalc").textContent = `Diffuser submersion is ${f(+S.depthIn)} in depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in`;
     }
     if (S.fmode === "est") {
       S.flow = Math.round((+S.est_n || 0) * (+S.est_gpd || 0));
@@ -584,7 +584,7 @@
       w.push(`Enter an airflow for the ${r.m.n} under ABG Models.`);
       bad = true;
     }
-    if (!(+r.m.v > 0)) w.push(`Floor coverage not checked: zone gallons per unit is 0 for the ${r.m.n}.`);
+    if (!(+r.m.v > 0)) w.push(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
     if (S.fogon && r.giNeed && r.giHrsBad) {
       w.push("Enter grease interceptor hours of operation (1–24). Using 24 h for now.");
       bad = true;
@@ -630,7 +630,7 @@
     const max = Math.max(r.o2tot, r.o2sup, 1e-9) * 1.04,
       pc = (v) => ((v / max) * 100).toFixed(2) + "%",
       sp = (r.o2sup / max) * 100;
-    const o2 = `<div class="o2"><h4>Oxygen budget: ${f(r.o2tot, 1)} lb O₂/day needed</h4><div class="bar"><i style="width:${pc(r.o2c)};background:var(--mute)" title="Carbonaceous"></i><i style="width:${pc(r.o2n)};background:var(--water)" title="Nitrification"></i><i style="width:${pc(r.o2res)};background:color-mix(in srgb,var(--mute) 35%,transparent)" title="Reserve"></i></div><div class="scale"><div class="tick${sp > 60 ? " flip" : ""}" style="left:${Math.min(sp, 100).toFixed(2)}%;border-color:var(--acc)"><b class="num">${f(r.o2sup, 1)}</b> <span class="mute">lb O₂/day supplied</span></div></div><div class="key"><span><i style="background:var(--mute)"></i>Carbonaceous (BOD)</span><span><i style="background:var(--water)"></i>Nitrification</span><span><i style="background:color-mix(in srgb,var(--mute) 35%,transparent)"></i>Reserve</span><span><i style="background:var(--acc)"></i>Supplied by selected units</span></div></div>`;
+    const o2 = `<div class="o2"><h4>Oxygen needed ${f(r.o2tot, 1)} lb O₂/day</h4><div class="bar"><i style="width:${pc(r.o2c)};background:var(--mute)" title="Carbonaceous"></i><i style="width:${pc(r.o2n)};background:var(--water)" title="Nitrification"></i><i style="width:${pc(r.o2res)};background:color-mix(in srgb,var(--mute) 35%,transparent)" title="Reserve"></i></div><div class="scale"><div class="tick${sp > 60 ? " flip" : ""}" style="left:${Math.min(sp, 100).toFixed(2)}%;border-color:var(--acc)"><b class="num">${f(r.o2sup, 1)}</b> <span class="mute">lb O₂/day supplied</span></div></div><div class="key"><span><i style="background:var(--mute)"></i>Carbonaceous (BOD)</span><span><i style="background:var(--water)"></i>Nitrification</span><span><i style="background:color-mix(in srgb,var(--mute) 35%,transparent)"></i>Reserve</span><span><i style="background:var(--acc)"></i>Supplied by selected units</span></div></div>`;
     $("train").innerHTML = r.zones
       .map(
         (z, i) =>
@@ -742,13 +742,13 @@
       if (q.off || !q.low) continue;
       let x = `${q.n} is below the recommended ${f(q.rec)} gal`;
       if (q.k === "sh")
-        x += `: ${f(q.hrt, 1)} h retention${q.olr > c.olr ? `, loading ${f(q.olr, 1)} lb BOD₅/1,000 ft³·day is above the ${f(c.olr)} limit` : ""}.`;
-      else if (q.k === "anox" || q.k === "pa") x += `: removes ${f(q.cap, 2)} of ${f(r.nDen, 2)} lb N/day. TN will be higher than predicted.`;
+        x += `. Retention is ${f(q.hrt, 1)} h${q.olr > c.olr ? ` and loading ${f(q.olr, 1)} lb BOD₅/1,000 ft³·day is above the ${f(c.olr)} limit` : ""}.`;
+      else if (q.k === "anox" || q.k === "pa") x += `. It removes ${f(q.cap, 2)} of ${f(r.nDen, 2)} lb N/day. TN will be higher than predicted.`;
       else if (q.k === "gi")
         x += isFinite(q.pumpDays)
-          ? `: pump-out every ${f(Math.floor(q.pumpDays))} days${q.v < c.gimin ? `, under the ${f(c.gimin)} gal minimum` : ""}.`
+          ? `. It needs pump-out every ${f(Math.floor(q.pumpDays))} days${q.v < c.gimin ? ` and is under the ${f(c.gimin)} gal minimum` : ""}.`
           : ".";
-      else x += `: ${f(q.hrt, 1)} h retention.`;
+      else x += `. Retention is ${f(q.hrt, 1)} h.`;
       w.push(x);
     }
     $("warns").innerHTML = w.map((x) => `<li>${esc(x)}</li>`).join("");

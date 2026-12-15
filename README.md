@@ -44,20 +44,22 @@ Pumps are grouped by category on the Chart tab. The categories are high-head eff
 - To add a built-in pump, add an entry to `js/pump-data.js` with its category, manufacturer, hp, solids handling, order numbers, source document, and curve points.
 
 ## Branding
-The calculator has two brands, Hydro-Action and SludgeHammer. The calculations, pumps, tests and version number are the same for both; only the names, logos and colors differ. The brand is picked from the web address in `js/brand.js`: a host name containing "sludgehammer" shows SludgeHammer, any other address shows Hydro-Action. Add `?brand=sludgehammer` or `?brand=hydroaction` to the address to see a brand on this computer.
+The calculator has two brands, Hydro-Action and SludgeHammer. Both use the same calculations, pumps, tests and version number. Only the names, logos and colors change. `js/brand.js` picks the brand from the web address. A host name with "sludgehammer" in it gets SludgeHammer, and every other address gets Hydro-Action. To see a brand on this computer, add `?brand=sludgehammer` or `?brand=hydroaction` to the address.
 
-- **Hydro-Action:** colors (blue #1B75BC / #5697D1, green #006738 / #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text) match hydro-action.com. Logo: `img/logo.svg`, or the logo from hydro-action.com if that file is missing.
-- **SludgeHammer:** matches sludgehammer.net and the SludgeHammer Design Calculator: orange #F7982A, black #111, slate #4B5557, Fira Sans, "SludgeHammer®" on first use, company name SludgeHammer Group, Ltd. Logo: `img/sludgehammer-web-logo.svg` (the sludgehammer.net logo), printed at 0.6 in high in the report, above the graphic standards' 1/2 in minimum. Orange is used for fills, rules and text on black; links on white use a darker orange (#9A5200) so text stays readable.
+Hydro-Action uses the hydro-action.com colors (blue #1B75BC and #5697D1, green #006738 and #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text). The logo is `img/logo.svg`. If that file is missing, the page loads the logo from hydro-action.com.
 
-### SludgeHammer site: two calculators
-The SludgeHammer site has two calculators with the same header (`css/sh-site.css`, `js/sh-site.js`): a white bar with the logo and a switch between **Treatment Design** and **Pump TDH & Flow**, and a black footer.
+SludgeHammer matches sludgehammer.net and the SludgeHammer Design Calculator. It uses orange #F7982A, black #111, slate #4B5557 and Fira Sans. Write "SludgeHammer®" the first time the name appears, and use SludgeHammer Group, Ltd. as the company name. The logo is `img/sludgehammer-web-logo.svg`, copied from sludgehammer.net. The report prints it 0.6 in high, which is above the 1/2 in minimum in the graphic standards. Orange is used for fills, rules and text on black. Links on a white background use a darker orange (#9A5200) so the text is easy to read.
 
-- `design.html` + `js/design.js`: SludgeHammer Design Calculator (ABG count, airflow, treatment zone volumes, grease interceptor). Its page styles are inside `design.html`. Its PDF is built with jsPDF and jsPDF-AutoTable, loaded from cdnjs. Inputs are kept in the browser under the key `shcalc1`.
-- `index.html`: this TDH & Flow Calculator, shown in the SludgeHammer look.
+### Two calculators on the SludgeHammer site
+The SludgeHammer site has two calculators that share one header and footer (`css/sh-site.css` and `js/sh-site.js`). The header is a white bar with the logo and a switch between Treatment Design and Pump TDH & Flow. The footer is a black bar.
 
-The header and footer are hidden on the Hydro-Action brand. On this computer, open `http://localhost:8765/design.html?brand=sludgehammer`; the switch keeps `?brand=` on its links.
+`design.html` and `js/design.js` are the SludgeHammer Design Calculator. It sizes the ABG count, airflow, treatment zone volumes and grease interceptor. Its page styles are inside `design.html`. The PDF is built with jsPDF and jsPDF-AutoTable, which load from cdnjs. Inputs are saved in the browser under the key `shcalc1`.
 
-To change a brand's names or logo files, edit its entry in `js/brand.js`. Its colors are in `css/app.css` under `html.brand-<id>`.
+`index.html` is this TDH & Flow Calculator, shown in the SludgeHammer colors and fonts.
+
+The Hydro-Action brand hides the header and footer. To test on this computer, open `http://localhost:8765/design.html?brand=sludgehammer`. The switch carries `?brand=` over to the other page.
+
+To change a brand's names or logo files, edit its entry in `js/brand.js`. The brand colors are in `css/app.css` under `html.brand-<id>`.
 
 ## Input checks
 Values that are valid but outside the usual range for onsite dispersal raise a **Check the input** caution in the results and the report. These catch typos and unit mix-ups, such as emitter spacing entered in feet instead of inches, emitter flow in gpm instead of gph, or a float drawdown height in feet. Nothing is blocked; if the value is correct, the caution can be ignored. The ranges are listed in `PLAUSIBLE` near the top of the checks in `js/calc.js` and should be reviewed by the engineer responsible for the tool.
@@ -66,14 +68,14 @@ Values that are valid but outside the usual range for onsite dispersal raise a *
 The version number and release date are set at the top of `js/calc.js` and printed in the app header, the report header, and the report footer, so a printed report can be traced to the calculator release that produced it. Exported project files record the version they were saved with. `CHANGELOG.md` lists each release and the release procedure.
 
 ## Publishing
-The same files are published to two sites:
+The same files are published to two sites.
 
 | Site | Address | Repository | How it publishes |
 |---|---|---|---|
 | Hydro-Action | https://hydro-action.github.io/tdh-calculator/ | https://github.com/Hydro-Action/tdh-calculator | GitHub Pages from the `main` branch |
 | SludgeHammer | https://calc.sludgehammer.net | https://github.com/Hydro-Action/sludgehammer-calculator | GitHub Actions (`.github/workflows/sludgehammer-pages.yml`) on each push to `main` |
 
-Both repositories are public and hold identical files; `js/brand.js` picks the brand from the address. In this folder the Hydro-Action repository is the git remote `origin` and the SludgeHammer repository is the remote `sludgehammer`. Each site updates about a minute after a push, and users get the new version the next time they load the page.
+Both repositories are public and hold the same files. `js/brand.js` picks the brand from the address. In this folder the Hydro-Action repository is the git remote `origin` and the SludgeHammer repository is the remote `sludgehammer`. Each site updates about a minute after a push, and users get the new version the next time they load the page.
 
 To publish a change (a new pump, a fix):
 1. Make the change and run `tests/run.html`. All checks must pass.
@@ -86,7 +88,7 @@ To publish a change (a new pump, a fix):
    git push origin main --follow-tags
    git push sludgehammer main --follow-tags
    ```
-The SludgeHammer address needs a DNS record at the sludgehammer.net DNS host: type `CNAME`, name `calc`, value `hydro-action.github.io`. The SludgeHammer repository's Settings → Pages has the source set to "GitHub Actions", the custom domain `calc.sludgehammer.net`, and "Enforce HTTPS" on.
+The SludgeHammer address needs a DNS record at the sludgehammer.net DNS host. The record is type `CNAME`, name `calc`, value `hydro-action.github.io`. In the SludgeHammer repository, Settings > Pages has the source set to "GitHub Actions", the custom domain set to `calc.sludgehammer.net`, and "Enforce HTTPS" turned on.
 
 To work on a change without publishing it, commit on a separate branch (`git switch -c my-change`) and merge it into `main` when it is ready.
 

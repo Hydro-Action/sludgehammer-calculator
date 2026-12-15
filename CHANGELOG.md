@@ -13,11 +13,11 @@ Every report prints the calculator version that produced it. Each release below 
 5. Commit, tag the commit with the version (`git tag v1.0.1`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
 
 ## Unreleased
-No calculated value changes.
+No calculated values change.
 
-- SludgeHammer brand. The same calculator shows SludgeHammer names, logo and colors when opened from a SludgeHammer web address, and Hydro-Action otherwise (`js/brand.js`). The report header, the "Calculated with" stamp, the page title and the Start page use the brand's names. Saved projects and exported files are the same for both brands. The SludgeHammer site is published from a second repository (Hydro-Action/sludgehammer-calculator) at https://calc.sludgehammer.net.
-- SludgeHammer Design Calculator added to the SludgeHammer site (`design.html`, `js/design.js`), with a shared header that switches between Treatment Design and Pump TDH & Flow. Its calculations are unchanged from the earlier standalone version; it now shows a light theme only and saves its PDF directly.
-- On the SludgeHammer brand, the TDH & Flow Calculator uses the Design Calculator's look: Fira Sans, orange #F7982A, black tab bar and results panel, the sludgehammer.net logo, black report table headers.
+- Added a SludgeHammer brand. Opened from a SludgeHammer web address, the calculator shows SludgeHammer names, logo and colors. Any other address shows Hydro-Action (`js/brand.js`). The brand name appears in the report header, the "Calculated with" line, the page title and the Start page. Saved projects and exported files work the same for both brands. The SludgeHammer site is published from a second repository (Hydro-Action/sludgehammer-calculator) to https://calc.sludgehammer.net.
+- Added the SludgeHammer Design Calculator to the SludgeHammer site (`design.html` and `js/design.js`). A shared header switches between Treatment Design and Pump TDH & Flow. Its calculations are the same as the earlier standalone version. It now has a light theme only and saves its PDF straight to the computer.
+- With the SludgeHammer brand, the TDH & Flow Calculator now looks like the Design Calculator. It uses Fira Sans, orange #F7982A, a black tab bar and results panel, the sludgehammer.net logo, and black table headers in the report.
 
 ## 2.0.0 (2026-11-20)
 Major version: TDH results change for designs with a manifold or spray header (inlet tee added).
