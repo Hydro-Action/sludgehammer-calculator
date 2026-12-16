@@ -212,7 +212,7 @@
     method: [s => {}, s => { s.settings.method = 'DW'; }],
     valve: [s => {}, s => { s.valve.use = true; s.valve.zones = 3; s.valve.loss = 4; s.transport.after.pipe.nom = '1.5'; s.transport.after.L = 60; }, s => { s.valve.use = true; s.valve.loss = 2; s.valve.unit = 'psi'; s.valve.q = 30; }],
     addons: [s => { s.addons = []; }, s => { s.addons = [{ label: 'Disc filter', val: 3, unit: 'psi', q: 20 }, { label: 'Meter', val: 1.5, unit: 'ft', q: '' }]; }],
-    dose: [s => {}, s => { s.dose.mode = 'demand'; s.dose.drawdownIn = 5; s.dose.drawdownGal = 150; }, s => { s.dose.mode = 'demand'; s.dose.drawdownIn = ''; s.dose.drawdownGal = ''; }, s => { s.dose.drainback = false; s.settings.frictionSF = 15; }]
+    dose: [s => {}, s => { s.dose.mode = 'demand'; s.dose.drainback = true; s.dose.drawdownIn = 5; s.dose.drawdownGal = 150; }, s => { s.dose.mode = 'demand'; s.dose.drawdownIn = ''; s.dose.drawdownGal = ''; }, s => { s.dose.drainback = true; s.settings.frictionSF = 15; }]
   };
   function product(lists) { return lists.reduce((acc, l) => acc.flatMap(a => l.map(f => a.concat([f]))), [[]]); }
 
@@ -268,6 +268,12 @@
   // ------------------------------------------------------------ invalid / edge inputs (must not crash; must give a clear error)
   function runInvalid() {
     const cases = [
+      ['blank static head', 'lpd', s => { s.lift = ''; }],
+      ['blank force main length', 'lpd', s => { s.transport.before.L = ''; }],
+      ['blank discharge assembly length', 'gravity', s => { s.transport.discharge.L = ''; }],
+      ['negative force main length', 'lpd', s => { s.transport.before.L = -50; }],
+      ['blank zone force main length', 'lpd', s => { s.valve.use = true; s.transport.after.L = ''; }],
+      ['blank LPD manifold length', 'lpd', s => { s.lpd.manLen = ''; }],
       ['LPD laterals = 0', 'lpd', s => { s.lpd.nLat = 0; }],
       ['LPD blank lateral length', 'lpd', s => { s.lpd.latLen = ''; }],
       ['LPD zero spacing', 'lpd', s => { s.lpd.spacing = 0; }],
@@ -297,12 +303,13 @@
 
     // inputs that are valid but should raise a caution
     const cautions = [
-      ['timed dosing, run longer than cycle', 'gravity', s => { s.gravity.Q = 2; s.dose.dosesPerDay = 400; }, /dose cycle is only/],
-      ['demand: drawdown < drainback', 'lpd', s => { s.dose.mode = 'demand'; s.dose.drawdownGal = 10; }, /does not exceed the drainback/],
+      ['timed dosing, run longer than cycle', 'gravity', s => { s.gravity.Q = 2; s.dose.drainback = true; s.dose.dosesPerDay = 400; }, /dose cycle is only/],
+      ['demand: drawdown < drainback', 'lpd', s => { s.dose.mode = 'demand'; s.dose.drainback = true; s.dose.drawdownGal = 10; }, /does not exceed the drainback/],
       ['valve with no zone force main', 'lpd', s => { s.valve.use = true; s.transport.after.L = 0; }, /zone force main/],
       ['high manifold velocity', 'lpd', s => { s.lpd.nLat = 10; }, /manifold inlet velocity/],
       ['LPD large variation', 'lpd', s => { s.lpd.latLen = 120; s.lpd.latPipe.nom = '1'; }, /exceeds the 10% design limit/],
       ['drip inlet over max pressure', 'drip', s => { s.drip.maxP = 12; }, /exceeds the 12 psi maximum/],
+      ['drainback with a check valve', 'lpd', s => { s.dose.drainback = true; }, /weep hole/],
       ['negative static head', 'gravity', s => { s.lift = -4; }, /siphoning/],
       ['submerged outfall', 'discharge', s => { s.discharge.tailwater = 2; }, /flap gate/],
       ['LPD dose below minimum multiple', 'lpd', s => { s.dose.minMult = 5; s.dose.dosesPerDay = 40; }, /less than 5 × the lateral volume/],
@@ -315,6 +322,9 @@
       const h = txt(Report.build(s, R, null)).textContent;
       check(!/Minimum dose/.test(h), 'minimum dose off', 'report shows a minimum dose with a multiple of 0');
     }
+    // a typed 0 is a valid static head and force main length, and the LPD starting example raises no caution
+    { const s = base('lpd'); s.lift = 0; s.transport.before.L = 0; check(C.compute(s).errors.length === 0, 'typed zero', 'a typed 0 was rejected'); }
+    { const w = C.compute(base('lpd')).checks.filter(c => c.level === 'warn'); check(w.length === 0, 'LPD starting example', 'raises a caution: ' + w.map(c => c.text).join(' | ')); }
     cautions.forEach(([name, type, f, re]) => {
       const s = base(type); f(s);
       const R = C.compute(s);
@@ -420,6 +430,7 @@
       ['drip emitter spacing in feet', 'drip', s => { s.drip.emSpacing = 2; }, /emitter spacing is 2 in/],
       ['drip emitter flow in gpm', 'drip', s => { s.drip.emQ = 0.01; }, /emitter flow is 0.01 gph/],
       ['LPD residual entered as large value', 'lpd', s => { s.lpd.hEnd = 25; }, /distal residual head is 25 ft/],
+      ['LPD lateral length label', 'lpd', s => { s.lpd.latLen = 200; }, /Check the input: LPD lateral length/],
       ['static head 500 ft', 'lpd', s => { s.lift = 500; }, /static head is 500 ft/],
       ['discharge assembly 200 ft', 'lpd', s => { s.transport.discharge.L = 200; }, /discharge assembly length/],
       ['demand drawdown height in feet', 'lpd', s => { s.dose.mode = 'demand'; s.dose.drawdownIn = 1.5; s.dose.drawdownGal = 120; }, /float drawdown height is 1.5 in/],
@@ -519,10 +530,24 @@
     root.BRAND = keep;
   }
 
+  // Opening a project file must not let it put HTML on the page.
+  function runFileSafety() {
+    const bad = '140<img src=x onerror=alert(1)>';
+    const st = clone(root.TDHApp.defaultState());
+    st.systemType = 'drip'; st.drip.latC = bad; st.drip.emX = bad; st.valve.unit = bad; st.info.name = 'Tank <2> & "A"';
+    st.addons = [{ label: '2" meter', val: 1, unit: bad, q: '' }];
+    const c = root.TDHApp.withState(st);
+    check(!/<img/.test(JSON.stringify(c)), 'file safety', 'HTML kept in a number or list value');
+    check(c.info.name === st.info.name && c.addons[0].label === '2" meter', 'file safety', 'typed text was changed');
+    const plain = clone(root.TDHApp.defaultState());
+    check(JSON.stringify(root.TDHApp.withState(plain)) === JSON.stringify(plain), 'file safety', 'a normal project changed when opened');
+    check(!txt(Report.build(st, C.compute(st), null)).querySelector('li img, td img, .w img, .eq img'), 'file safety', 'report shows HTML from a project value');
+  }
+
   function run() {
     const t0 = performance.now();
     checks = 0; runs = 0; fails.length = 0; notes.length = 0;
-    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand();
+    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runFileSafety();
     return { scenarios: runs, checks, fails: fails.slice(), notes: notes.slice(), refs: refs.slice(), version: C.VERSION, ms: Math.round(performance.now() - t0) };
   }
 

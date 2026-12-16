@@ -71,7 +71,7 @@
         `Darcy-Weisbach friction loss. ε = ${set.eps} ft, ν = ${C.NU} ft²/s (water at 60 °F), g = ${C.G} ft/s².`));
     } else {
       out.push(eq(`h<sub>f</sub> = ${C.HW_K.toFixed(2)} · L · Q<sup>1.852</sup> / (C<sup>1.852</sup> · d<sup>4.8704</sup>)`,
-        `Hazen-Williams friction loss: h<sub>f</sub> in ft, L = length (ft), Q = flow (gpm), d = inside diameter (in), C = ${set.cPVC} for PVC${S.systemType === 'drip' ? `, C = ${S.drip.latC} for dripline` : ''}.`));
+        `Hazen-Williams friction loss: h<sub>f</sub> in ft, L = length (ft), Q = flow (gpm), d = inside diameter (in), C = ${set.cPVC} for PVC${S.systemType === 'drip' ? `, C = ${esc(S.drip.latC)} for dripline` : ''}.`));
     }
     out.push(eq('v = 0.4085 · Q / d²', 'Velocity (ft/s), with Q in gpm and d in inches.'));
     out.push(eq('h<sub>m</sub> = ΣK · v² / 2g', 'Minor (fitting) losses using the K-values tabulated below.'));
@@ -123,7 +123,7 @@
     } else {
       const o = S.systemType === 'gravity' ? S.gravity : S.other;
       out.push(`<h2>${sec++}. Discharge Requirements</h2>`);
-      out.push(kv([['Discharge point / device', esc(o.desc || '—')], ['Design flow rate', f(D.Q, 1) + ' gpm'], ['Required residual head', `${f(n(o.resid), 2)} ${o.unit} = ${f(D.hNet, 2)} ft`]]));
+      out.push(kv([['Discharge point / device', esc(o.desc || '—')], ['Design flow rate', f(D.Q, 1) + ' gpm'], ['Required residual head', `${f(n(o.resid), 2)} ${esc(o.unit)} = ${f(D.hNet, 2)} ft`]]));
     }
 
     // ---------------- 4. transport
@@ -153,8 +153,8 @@
       out.push(`<h2>${sec++}. ${title}</h2>`);
       const rows = [];
       scs.forEach(s => {
-        if (S.valve.use) rows.push(tr([(two ? s.label + ': ' : '') + 'Indexing valve' + (S.valve.model ? ' (' + esc(S.valve.model) + ')' : ''), `${f(n(S.valve.loss), 2)} ${S.valve.unit} at ${f(s.valveQRef, 1)} gpm`, [f(s.Q, 2), 'n'], [f(s.valveScale, 3), 'n'], [f(s.valveLoss, 2), 'n']]));
-        s.addons.forEach(a => rows.push(tr([(two ? s.label + ': ' : '') + esc(a.label), `${f(a.val, 2)} ${a.unit} at ${f(a.qRef, 1)} gpm`, [f(s.Q, 2), 'n'], [f(a.scale, 3), 'n'], [f(a.ft, 2), 'n']])));
+        if (S.valve.use) rows.push(tr([(two ? s.label + ': ' : '') + 'Indexing valve' + (S.valve.model ? ' (' + esc(S.valve.model) + ')' : ''), `${f(n(S.valve.loss), 2)} ${esc(S.valve.unit)} at ${f(s.valveQRef, 1)} gpm`, [f(s.Q, 2), 'n'], [f(s.valveScale, 3), 'n'], [f(s.valveLoss, 2), 'n']]));
+        s.addons.forEach(a => rows.push(tr([(two ? s.label + ': ' : '') + esc(a.label), `${f(a.val, 2)} ${esc(a.unit)} at ${f(a.qRef, 1)} gpm`, [f(s.Q, 2), 'n'], [f(a.scale, 3), 'n'], [f(a.ft, 2), 'n']])));
       });
       out.push(tbl([['Item'], ['Entered loss'], ['Q (gpm)', 'n'], ['(Q/Q<sub>ref</sub>)²', 'n'], ['Loss (ft)', 'n']], rows));
       out.push(`<p class="small">${S.valve.use ? `The valve serves ${n(S.valve.zones)} zones, and one zone is dosed at a time. ` : ''}Each loss is entered at a reference flow Q<sub>ref</sub> and scaled by (Q/Q<sub>ref</sub>)² at other flows.</p>`);
@@ -219,7 +219,7 @@
         ['Design daily flow', f(ds.gpd, 0) + ' gpd'],
         ['Drawdown height, pump-on to pump-off float', ds.drawdown !== null ? f(ds.drawdown, 2) + ' in' : ''],
         ['Drawdown volume (from the tank manufacturer\'s chart) = gross volume pumped per dose', f(ds.grossDose, 1) + ' gal'],
-        ['Drainback volume (pump to valve)', f(ds.drainback, 1) + ' gal'],
+        ['Drainback volume' + (S.valve.use ? ' (pump to valve)' : ''), f(ds.drainback, 1) + ' gal'],
         ['<b>Net dose delivered per zone = gross − drainback</b>', `<b>${f(ds.netDose, 1)} gal</b>`],
         ...minRow,
         ['Doses per day at design flow = gpd / net dose', f(ds.totalDoses, 2)],
@@ -234,7 +234,7 @@
         ['Zones × doses per zone per day', `${ds.zones} × ${f(ds.perDay, 1)} = ${f(ds.totalDoses, 0)} doses/day`],
         ['Net dose per zone = gpd / doses per day', f(ds.netDose, 1) + ' gal'],
         ...minRow,
-        ['Drainback volume (pump to valve)', f(ds.drainback, 1) + ' gal'],
+        ['Drainback volume' + (S.valve.use ? ' (pump to valve)' : ''), f(ds.drainback, 1) + ' gal'],
         ['Gross volume pumped per dose', f(ds.grossDose, 1) + ' gal'],
         ['<b>Timer ON = gross volume / Q</b>', `<b>${f(ds.runMin, 2)} min</b>`],
         ['<b>Timer OFF = 1440 / doses per day − ON</b>', `<b>${f(ds.offMin, 2)} min</b>`],
@@ -250,7 +250,7 @@
         ['Design daily flow', ds.gpd > 0 ? f(ds.gpd, 0) + ' gpd' : 'Not entered'],
         ['Drawdown height, pump-on to pump-off float', ds.drawdown !== null ? f(ds.drawdown, 2) + ' in' : ''],
         ['Drawdown volume (from the tank manufacturer\'s chart)', 'Not entered'],
-        ['Drainback volume (pump to valve)', f(ds.drainback, 1) + ' gal'],
+        ['Drainback volume' + (S.valve.use ? ' (pump to valve)' : ''), f(ds.drainback, 1) + ' gal'],
         ...minRow,
         ...(ds.minGross !== null ? [['<b>Minimum drawdown volume = minimum dose + drainback</b>', `<b>${f(ds.minGross, 1)} gal</b>`]] : [])
       ]));
@@ -335,11 +335,11 @@
       const Dr = S.drip;
       out.push(kv([
         ['Dripline laterals per zone', det.nLat],
-        ['Lateral length / dripline ID', `${f(n(Dr.latLen), 1)} ft / ${f(det.dLat, 3)} in (C = ${Dr.latC})`],
-        ['Emitter', `${Dr.emType === 'npc' ? 'Non-pressure compensating' : 'Pressure compensating'}, ${f(n(Dr.emQ), 2)} gph${Dr.emType === 'npc' ? ` at ${Dr.emPref} psi, x = ${Dr.emX}` : ''}, ${f(n(Dr.emSpacing), 1)} in spacing`],
+        ['Lateral length / dripline ID', `${f(n(Dr.latLen), 1)} ft / ${f(det.dLat, 3)} in (C = ${esc(Dr.latC)})`],
+        ['Emitter', `${Dr.emType === 'npc' ? 'Non-pressure compensating' : 'Pressure compensating'}, ${f(n(Dr.emQ), 2)} gph${Dr.emType === 'npc' ? ` at ${esc(Dr.emPref)} psi, x = ${esc(Dr.emX)}` : ''}, ${f(n(Dr.emSpacing), 1)} in spacing`],
         ['Emitters per lateral / per zone', `${det.geo.n} / ${det.geo.n * det.nLat}`],
         ['Minimum / maximum emitter pressure', `${f(n(Dr.minP), 1)} / ${f(n(Dr.maxP), 1)} psi`],
-        ['Supply manifold', det.nLat > 1 ? `${f(det.manLen, 1)} ft, ${C.pipeLabel(Dr.manPipe)} (ID ${f(det.dMan, 3)} in), ${Dr.manFeed}-fed` : 'Single lateral'],
+        ['Supply manifold', det.nLat > 1 ? `${f(det.manLen, 1)} ft, ${C.pipeLabel(Dr.manPipe)} (ID ${f(det.dMan, 3)} in), ${Dr.manFeed === 'center' ? 'center' : 'end'}-fed` : 'Single lateral'],
         ['Elevation change along lateral / between laterals', `${f(n(Dr.latDz), 2)} ft / ${f(n(Dr.connDz), 2)} ft`]
       ]));
       out.push(eq(`Zone dosing flow = Σ emitter flows = ${det.geo.n * det.nLat} emitters × ${f(net.qMin * 60, 3)}${net.qMax - net.qMin > 1e-6 ? '–' + f(net.qMax * 60, 3) : ''} gph ÷ 60 = <b>${f(D.Q, 2)} gpm</b>`));

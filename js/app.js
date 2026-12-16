@@ -33,13 +33,13 @@
       },
       valve: { use: false, model: '', zones: 2, loss: 0, unit: 'ft', q: '' },
       addons: [{ label: 'Flow meter', val: 0, unit: 'ft', q: '' }],
-      lpd: { nLat: 4, latLen: 50, latPipe: pipe('1.25'), orifice: '0.1875', spacing: 5, nOverride: 0, hEnd: 5, cd: 0.6, sides: 'one', manLen: 15, manPipe: pipe('1.5'), manFeed: 'end', latDz: 0, connDz: 0, maxVar: 10 },
+      lpd: { nLat: 4, latLen: 50, latPipe: pipe('1.25'), orifice: '0.1875', spacing: 5, nOverride: 0, hEnd: 5, cd: 0.6, sides: 'one', manLen: 15, manPipe: pipe('2'), manFeed: 'end', latDz: 0, connDz: 0, maxVar: 10 },
       drip: { nLat: 6, latLen: 200, latId: 0.55, latC: 140, emType: 'pc', emQ: 0.6, emSpacing: 24, emPref: 15, emX: 0.5, minP: 10, maxP: 45, latDz: 0, manLen: 10, manPipe: pipe('1.5'), manFeed: 'end', connDz: 0, flush: true, flushV: 2, retManLen: 10, retManPipe: pipe('1'), retPipe: pipe('1'), retLen: 100, retK: 3, retDz: -5 },
       spray: { nHeads: 6, ratedQ: 2, ratedP: 30, x: 0.5, reqP: 30, maxP: 60, linePipe: pipe('1'), firstLen: 20, spacing: 30, latDz: 0, nBranches: 1, branchSpacing: 0, manPipe: pipe('1.25'), maxVar: 10 },
       gravity: { desc: 'Distribution box', Q: 20, resid: 2, unit: 'ft' },
       other: { desc: '', Q: 10, resid: 20, unit: 'ft' },
       discharge: { mode: 'outfall', desc: '', Q: 20, tailwater: 0, exitK: 1, pMax: 20, pMin: '' },
-      dose: { mode: 'timed', gpd: 480, dosesPerDay: 4, zones: 1, drainback: true, galPerIn: 0, drawdownIn: 4, drawdownGal: 120, minMult: 0 },
+      dose: { mode: 'timed', gpd: 480, dosesPerDay: 4, zones: 1, drainback: false, galPerIn: 0, drawdownIn: 4, drawdownGal: 120, minMult: 0 },
       settings: { method: 'HW', cPVC: 150, eps: 0.000005, frictionSF: 0, vMin: 2, vMax: 5, K },
       chart: { selected: [], findQ: '', findH: '', findPct: 0, findCat: '' }
     };
@@ -56,7 +56,16 @@
 
   // Design settings (friction method, C, K-values, velocity guidelines) are fixed at the standard values in
   // defaultState(); they are not user inputs. Values saved in older projects are replaced on load.
-  const withState = st => Object.assign(merge(defaultState(), st), { settings: defaultState().settings });
+  // Text the user types (names, notes, device labels) is escaped where it is shown. Every other value is a number
+  // or a choice from a list, so a file that has HTML characters in one of those gets a blank instead.
+  const FREE_TEXT = /^(info\..*|valve\.model|addons\.\d+\.label|(gravity|other|discharge)\.desc)$/;
+  function cleanState(v, path) {
+    if (typeof v === 'string') return FREE_TEXT.test(path) || !/[<>"'`&]/.test(v) ? v : '';
+    if (Array.isArray(v)) return v.map((x, i) => cleanState(x, path ? path + '.' + i : '' + i));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanState(x, path ? path + '.' + k : k)]));
+    return v;
+  }
+  const withState = st => Object.assign(merge(defaultState(), cleanState(st, '')), { settings: defaultState().settings });
   let S = withState(LS.get(KEY_CUR, {}));
   let R = null;
   let dirty = false;
@@ -88,6 +97,22 @@
   }
 
   // ------------------------------------------------------------------ form helpers
+  // Ties each label to its field so clicking the label works and screen readers read it.
+  function linkLabels(el) {
+    el.querySelectorAll('.frow').forEach(row => {
+      const lab = row.querySelector('label'), fields = row.querySelectorAll('input, select, textarea');
+      if (!lab || !fields.length) return;
+      const f0 = fields[0];
+      if (!f0.id) f0.id = 'f_' + (f0.dataset.path || '').replace(/\W/g, '_');
+      lab.htmlFor = f0.id;
+      const name = lab.firstChild ? lab.firstChild.textContent.trim() : '';
+      const part = { cls: 'class', nom: 'size', id: 'inside diameter' };
+      if (fields.length > 1) fields.forEach(f => {
+        const end = (f.dataset.path || '').split('.').pop();
+        if (f !== f0 || part[end]) f.setAttribute('aria-label', name + ' ' + (part[end] || 'unit'));
+      });
+    });
+  }
   const unitTag = u => u ? `<span class="unit">${u}</span>` : '';
   const helpTag = h => h ? `<div class="help">${h}</div>` : '';
   function fNum(path, label, unit, o = {}) {
@@ -157,7 +182,7 @@
             <table class="pspec about">
               <tr><td>System types</td><td>Low pressure distribution; drip (dosing and flushing); spray; non-pressurized; discharge to an outfall or pressurized sewer main; other pressurized device</td></tr>
               <tr><td>Distribution network</td><td>Outlet-by-outlet calculation of each lateral and the manifold, including elevation differences</td></tr>
-              <tr><td>Friction loss</td><td>Hazen-Williams or Darcy-Weisbach; fittings by K-value</td></tr>
+              <tr><td>Friction loss</td><td>Hazen-Williams, with fittings by K-value</td></tr>
               <tr><td>Pipe</td><td>PVC Sch 40, Sch 80, SDR 21, SDR 26, or an entered inside diameter</td></tr>
               <tr><td>Dosing</td><td>Timed or demand; pipe volumes, drainback, dose volume, pump run time</td></tr>
               <tr><td>Pump selection</td><td>System curve, pump curves, operating point</td></tr>
@@ -191,6 +216,7 @@
           ${card('System type', `<div class="opts">${stypes}</div><div class="btnrow"><button class="btn primary" id="stGo">Continue to parameters →</button></div>`)}
         </div>
       </div>`;
+    linkLabels($('#page-start'));
     $$('#page-start tbody tr').forEach(tr => {
       tr.addEventListener('click', e => { if (e.target.dataset.del) return; selectedRecent = tr.dataset.id; renderStart(); });
       tr.addEventListener('dblclick', () => openSaved(tr.dataset.id));
@@ -306,9 +332,9 @@
     if (!R || R.sys !== S.systemType) recompute();
     const teeHelp = R && R.design && R.design.tee ? `<div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">The tee where the force main joins the ${S.systemType === 'spray' ? 'header' : 'manifold'} is added automatically (K = ${R.design.tee.K}). Do not include it in the fittings above.</div>` : '';
     const valve = S.valve.use;
-    const addRows = S.addons.map((a, i) => `<tr><td><div class="inp plain"><input data-path="addons.${i}.label" value="${esc(a.label)}" placeholder="Device (e.g. disc filter)"></div></td>
-      <td><div class="inp"><input type="number" step="any" data-path="addons.${i}.val" data-type="num" value="${esc(a.val)}"><select data-path="addons.${i}.unit" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${a.unit === 'ft' ? 'selected' : ''}>ft</option><option ${a.unit === 'psi' ? 'selected' : ''}>psi</option></select></div></td>
-      <td><div class="inp" title="Flow at which this loss was read (blank = design flow)"><input type="number" step="any" data-path="addons.${i}.q" data-type="num" value="${esc(a.q)}" placeholder="Q ref"><span class="unit">gpm</span></div></td>
+    const addRows = S.addons.map((a, i) => `<tr><td><div class="inp plain"><input data-path="addons.${i}.label" value="${esc(a.label)}" placeholder="Device (e.g. disc filter)" aria-label="Device name"></div></td>
+      <td><div class="inp"><input type="number" step="any" data-path="addons.${i}.val" data-type="num" aria-label="Device loss" value="${esc(a.val)}"><select data-path="addons.${i}.unit" aria-label="Device loss unit" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${a.unit === 'ft' ? 'selected' : ''}>ft</option><option ${a.unit === 'psi' ? 'selected' : ''}>psi</option></select></div></td>
+      <td><div class="inp" title="Flow at which this loss was read (blank = design flow)"><input type="number" step="any" data-path="addons.${i}.q" data-type="num" value="${esc(a.q)}" placeholder="Q ref" aria-label="Flow the loss was read at"><span class="unit">gpm</span></div></td>
       <td><button class="linkbtn" data-rmaddon="${i}" title="Remove">✕</button></td></tr>`).join('');
     $('#page-params').innerHTML = `
       <div class="card diagram-card"><details id="diagDetails" ${diagOpen ? 'open' : ''}><summary class="card-h">▸ System diagram<span class="spacer"></span><span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--faint)">updates as you edit</span></summary><div class="card-b diagbox" id="diagBox"></div></details></div>
@@ -354,12 +380,13 @@
             : `
               ${fNum('dose.dosesPerDay', 'Doses per zone per day', '', { help: 'The timer spreads the daily flow evenly over this many doses.' })}
               ${fNum('dose.galPerIn', 'Pump tank volume per inch (optional)', 'gal/in', { help: 'From the tank manufacturer\'s chart, in the operating range. Leave blank to skip the tank drawdown calculation.' })}`}
-            ${fChk('dose.drainback', 'The force main (pump to valve) drains back to the pump tank after each dose')}
+            ${fChk('dose.drainback', `The force main${valve ? ' (pump to valve)' : ''} drains back to the pump tank after each dose`)}
             ${S.systemType === 'lpd' ? fNum('dose.minMult', 'Minimum dose as a multiple of lateral volume', '×', { help: 'Enter 0 for no minimum dose check.' }) : ''}`)}
         </div>
         <div id="colCalc"></div>
         <div id="colStatic"></div>
       </div>`;
+    linkLabels($('#page-params'));
     $('#addAddon').onclick = () => { S.addons.push({ label: '', val: 0, unit: 'ft' }); changed(true); };
     $$('[data-rmaddon]').forEach(b => b.onclick = () => { S.addons.splice(+b.dataset.rmaddon, 1); changed(true); });
     renderResults();
@@ -482,11 +509,11 @@
     const I = V.items;
     let vol = vrow('Discharge assembly', I.discharge);
     vol += vrow('Force main' + (S.valve.use ? ' (pump to valve)' : ''), I.before);
-    vol += rr('Total volume, pump to valve', fmt(V.beforeValve, 1), 'gal', { cls: 'total' });
+    vol += rr(S.valve.use ? 'Total volume, pump to valve' : 'Total volume, discharge assembly and force main', fmt(V.beforeValve, 1), 'gal', { cls: 'total' });
     if (S.valve.use) vol += vrow('Zone force main (valve to manifold)', I.after);
     if (I.manifold) vol += vrow(I.manifold.label, I.manifold);
     if (I.laterals) vol += vrow(I.laterals.label + (t === 'spray' ? '' : ' (per zone)'), I.laterals);
-    vol += rr('Total volume, valve to laterals', fmt(V.afterValve, 1), 'gal', { cls: 'total' });
+    vol += rr(S.valve.use ? 'Total volume, valve to laterals' : 'Total volume, distribution network', fmt(V.afterValve, 1), 'gal', { cls: 'total' });
     const ds = R.dose;
     let dose = '';
     if (ds.valid && ds.mode === 'demand') {
@@ -605,6 +632,7 @@
             <div id="findMsg" style="margin-top:8px;font-size:13px;color:var(--muted)">${findResult ? `${findResult.size} pump${findResult.size === 1 ? '' : 's'} in the library meet this point.` : ''}</div>`)}
         </div>
       </div>`;
+    linkLabels($('#page-chart'));
     $$('[data-pump]').forEach(cb => cb.onchange = () => {
       const id = cb.dataset.pump;
       S.chart.selected = cb.checked ? S.chart.selected.concat(id) : S.chart.selected.filter(x => x !== id);
@@ -692,7 +720,7 @@
         <div class="btnrow"><button class="btn small" id="pDup">Duplicate to edit</button></div>
         <div class="help" style="font-size:12px;color:var(--faint);margin-top:10px">Built-in pumps come with the app and can't be changed here. Use "Duplicate to edit" to make your own copy.</div>`;
     } else if (p) {
-      const pts = p.pts.map((pt, i) => `<tr><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="Q" value="${pt.Q}"><span class="unit">gpm</span></div></td><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="H" value="${pt.H}"><span class="unit">ft</span></div></td><td><button class="linkbtn" data-rmpt="${i}">✕</button></td></tr>`).join('');
+      const pts = p.pts.map((pt, i) => `<tr><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="Q" aria-label="Flow" value="${pt.Q}"><span class="unit">gpm</span></div></td><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="H" aria-label="Head" value="${pt.H}"><span class="unit">ft</span></div></td><td><button class="linkbtn" data-rmpt="${i}">✕</button></td></tr>`).join('');
       const catOpts = CATS.map(c => `<option value="${c.id}" ${catOf(p) === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
       const fld = (id, label, val, ph) => `<div class="frow wide"><label>${label}</label><div class="inp plain"><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph || '')}"></div></div>`;
       main = `
@@ -715,6 +743,7 @@
       <div class="dlg-f"><button class="btn primary" id="pDone">Done</button></div>`;
     $$('[data-dsel]').forEach(b => b.onclick = () => { dlgSel = b.dataset.dsel; renderPumpDialog(); });
     $('#pAdd').onclick = () => { const n = { id: uid(), name: 'New pump', category: 'other', desc: '', pts: [{ Q: 0, H: 100 }, { Q: 20, H: 70 }, { Q: 40, H: 20 }] }; USER.push(n); dlgSel = n.id; saveUser(); renderPumpDialog(); };
+    linkLabels($('#pumpDialog'));
     $('#pClose').onclick = $('#pDone').onclick = () => { $('#pumpDialog').close(); };
     $('#pExport').onclick = () => download('pump-library.json', JSON.stringify(USER, null, 2));
     $('#pImport').onclick = () => $('#pumpImport').click();
@@ -867,7 +896,7 @@
   }
 
   { const v = document.getElementById('appVer'); if (v) { v.textContent = 'v' + C.VERSION; v.title = 'Released ' + C.RELEASE_DATE; } }
-  window.TDHApp = { getState: () => S, getResult: () => R, defaultState };
+  window.TDHApp = { getState: () => S, getResult: () => R, defaultState, withState };
   recompute();
   // A link ending in #params, #chart or #report opens that tab.
   { const h = location.hash.slice(1); showTab(['start', 'params', 'chart', 'report'].includes(h) ? h : 'start'); }

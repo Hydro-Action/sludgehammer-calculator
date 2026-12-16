@@ -10,7 +10,29 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag v1.0.1`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v2.2.1 -m "Release 2.2.1"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 2.2.0 (2026-12-16)
+Minor version. The formulas are the same, so a design with every input filled in gives the same results.
+
+TDH & Flow Calculator
+- A blank static head, discharge assembly, force main or manifold length is now an error. It used to count as zero, which made the TDH too low. A typed 0 is still accepted. A negative length is also an error.
+- There is a new caution when the force main is set to drain back and the fittings include a check valve.
+- A new project starts with a 2 in LPD manifold and with drainback off, so the starting example raises no cautions. Saved projects keep their own values.
+- The Start tab now lists only Hazen-Williams, which is the friction method used.
+- Labels say "pump to valve" only when the design has an indexing valve.
+- Help text and units are darker, and every field on the Parameters and Chart tabs is tied to its label for screen readers.
+- The header uses two rows on narrow windows, so the title no longer covers the tabs.
+- HTML in a project file's number and list values is removed when the file is opened.
+- The note on pipe inside diameters now says they use the minimum wall. The diameters did not change.
+
+SludgeHammer Design Calculator
+- A blank influent BOD₅, TKN or FOG now shows "Check inputs" when the design uses it. It used to count as zero and could still show "Oxygen demand met".
+- The starting example has new round numbers, and its TKN target is now below its total nitrogen target.
+- Reset to Defaults asks before it clears the project.
+- The page and the PDF now say that airflow is corrected by alpha only, not for dissolved oxygen, beta or temperature.
+- The grease interceptor note now says which parts of the older UPC Appendix H formula are used.
+- The footers and the PDF use the full company name.
 
 ## 2.1.0 (2026-12-15)
 Minor version. No calculated values change.

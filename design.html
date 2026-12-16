@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   SludgeHammer Design Calculator
-  SludgeHammer, a subsidiary of AK Industries
+  SludgeHammer Group, Ltd., a subsidiary of AK Industries
   https://sludgehammer.net
 
   Sizes SludgeHammer aerobic bacterial generators (ABGs) and treatment zones
@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;700;800&display=swap" rel="stylesheet" />
     <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
-    <link rel="stylesheet" href="css/sh-site.css?v=2.1.0" />
+    <link rel="stylesheet" href="css/sh-site.css?v=2.2.0" />
     <style>
       /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
          Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
@@ -281,11 +281,11 @@
               <table class="inf">
                 <thead><tr><th>Parameter</th><th class="r">Influent, mg/L</th><th class="r">Effluent target, mg/L</th></tr></thead>
                 <tbody>
-                  <tr><td>BOD₅</td><td><input id="bod_in" type="number" min="0" /></td><td><input id="bod_out" type="number" min="0" /></td></tr>
-                  <tr><td>TSS</td><td><input id="tss_in" type="number" min="0" /></td><td><input id="tss_out" type="number" min="0" /></td></tr>
-                  <tr><td>FOG</td><td><input id="fog_in" type="number" min="0" /></td><td><input id="fog_out" type="number" min="0" /></td></tr>
-                  <tr id="row_tkn"><td>TKN</td><td><input id="tkn_in" type="number" min="0" /></td><td><input id="tkn_out" type="number" min="0" /></td></tr>
-                  <tr id="row_tn"><td>Total N (TN)</td><td class="r num mute" id="tn_in_show"></td><td><input id="tn_out" type="number" min="0" /></td></tr>
+                  <tr><td>BOD₅</td><td><input id="bod_in" type="number" min="0" aria-label="BOD₅ influent, mg/L" /></td><td><input id="bod_out" type="number" min="0" aria-label="BOD₅ effluent target, mg/L" /></td></tr>
+                  <tr><td>TSS</td><td><input id="tss_in" type="number" min="0" aria-label="TSS influent, mg/L" /></td><td><input id="tss_out" type="number" min="0" aria-label="TSS effluent target, mg/L" /></td></tr>
+                  <tr><td>FOG</td><td><input id="fog_in" type="number" min="0" aria-label="FOG influent, mg/L" /></td><td><input id="fog_out" type="number" min="0" aria-label="FOG effluent target, mg/L" /></td></tr>
+                  <tr id="row_tkn"><td>TKN</td><td><input id="tkn_in" type="number" min="0" aria-label="TKN influent, mg/L" /></td><td><input id="tkn_out" type="number" min="0" aria-label="TKN effluent target, mg/L" /></td></tr>
+                  <tr id="row_tn"><td>Total N (TN)</td><td class="r num mute" id="tn_in_show"></td><td><input id="tn_out" type="number" min="0" aria-label="Total N effluent target, mg/L" /></td></tr>
                 </tbody>
               </table>
             </div>
@@ -423,7 +423,7 @@
                   <tbody id="fixedtab"></tbody>
                 </table>
               </div>
-              <p class="small mute" style="margin: 8px 0 0">The wastewater correction α is fixed at 0.4.</p>
+              <p class="small mute" style="margin: 8px 0 0">The wastewater correction α is fixed at 0.4. Airflow isn't corrected for dissolved oxygen, β or temperature.</p>
             </details>
           </div>
         </div>
@@ -433,19 +433,19 @@
       <div class="wrap">
         <h2>Sources &amp; Limitations</h2>
         <div class="src">
-          <p><b>Aeration:</b> D. Wickham, SludgeHammer aeration data. SOTE 2.5% per foot of submersion and 0.01694 lb O₂ per ft³ of air.</p>
+          <p><b>Aeration:</b> D. Wickham, SludgeHammer aeration data. SOTE 2.5% per foot of submersion and 0.01694 lb O₂ per ft³ of air. The airflow is corrected by α only. It isn't corrected for dissolved oxygen in the tank, β or water temperature, and those corrections usually raise the airflow needed.</p>
           <p><b>Wastewater correction:</b> A. Blodig, <i>Design of High Strength Waste Treatment Systems for Food Service Facilities</i>. α = 0.40, used for all applications.</p>
           <p><b>Oxygen demand and loading:</b> extended aeration design standards. 1.5 lb O₂/lb BOD₅ applied to the treatment zone after 25% septic tank removal, 4.6 lb O₂/lb TKN removed, 15 lb BOD₅/1,000 ft³·day and 24 h minimum retention. Design flow and loads are peak daily values.</p>
-          <p><b>Grease interceptor:</b> 2.5 h retention per UPC Appendix H, with pump-out at 25% of volume.</p>
+          <p><b>Grease interceptor:</b> 2.5 h is the commercial kitchen retention time in the older UPC Appendix H formula. This calculator doesn't use that formula's flow per meal or storage factor. It sizes storage for pump-out at 25% of volume. The 2021 and 2024 UPC use Table 1014.3.6, so check which method your local code requires.</p>
           <p><b>Limitations:</b> Assumes buried tanks with wastewater at or above 50 °F. Airflow is the compressor's delivered rate at operating pressure. Confirm mixing, solids handling and local code requirements before final design.</p>
         </div>
-        <p class="fine">© 2026 SludgeHammer, a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net</p>
+        <p class="fine">© 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net</p>
       </div>
     </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-    <script src="js/sh-site.js?v=2.1.0"></script>
-    <script src="js/design.js?v=2.1.0"></script>
+    <script src="js/sh-site.js?v=2.2.0"></script>
+    <script src="js/design.js?v=2.2.0"></script>
   </body>
 </html>

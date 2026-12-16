@@ -12,8 +12,8 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.1.0';
-  const RELEASE_DATE = '2026-12-15';
+  const VERSION = '2.2.0';
+  const RELEASE_DATE = '2026-12-16';
 
   // ---------------------------------------------------------------- constants
   const G = 32.174;             // ft/s^2
@@ -30,7 +30,7 @@
     ['2', '2"'], ['2.5', '2-1/2"'], ['3', '3"'], ['4', '4"'], ['6', '6"']
   ];
 
-  // Inside diameters (in) from ASTM D1785 / D2241 average wall dimensions.
+  // Inside diameters (in) from ASTM D1785 / D2241: outside diameter less two times the minimum wall.
   const PIPE_ID = {
     'PVC Sch 40': { '0.5': 0.622, '0.75': 0.824, '1': 1.049, '1.25': 1.380, '1.5': 1.610, '2': 2.067, '2.5': 2.469, '3': 3.068, '4': 4.026, '6': 6.065 },
     'PVC Sch 80': { '0.5': 0.546, '0.75': 0.742, '1': 0.957, '1.25': 1.278, '1.5': 1.500, '2': 1.939, '2.5': 2.323, '3': 2.900, '4': 3.826, '6': 5.761 },
@@ -450,6 +450,7 @@
   function compute(s) {
     const R = { errors: [], checks: [], sys: s.systemType, scenarios: [] };
     try {
+      requireInputs(s);
       let model = null, design;
       if (s.systemType === 'lpd') model = lpdModel(s);
       else if (s.systemType === 'spray') model = sprayModel(s);
@@ -664,6 +665,26 @@
     return h !== null && h >= H ? h : null;
   }
 
+  // ---------------------------------------------------------------- required inputs
+  // A blank here would be counted as zero and lower the TDH, so it is an error. A typed 0 is accepted.
+  // [path, label, can be negative, applies when]
+  const REQUIRED = [
+    ['lift', 'static head', true],
+    ['transport.discharge.L', 'discharge assembly length'],
+    ['transport.before.L', 'force main length'],
+    ['transport.after.L', 'zone force main length', false, s => s.valve.use],
+    ['lpd.manLen', 'manifold length', false, s => s.systemType === 'lpd' && num(s.lpd.nLat) > 1],
+    ['drip.manLen', 'supply manifold length', false, s => s.systemType === 'drip' && num(s.drip.nLat) > 1]
+  ];
+  function requireInputs(s) {
+    REQUIRED.forEach(([path, label, neg, when]) => {
+      if (when && !when(s)) return;
+      const v = parseFloat(path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), s));
+      if (!Number.isFinite(v)) throw new Error(`Enter the ${label} (ft). Enter 0 if there is none.`);
+      if (v < 0 && !neg) throw new Error(`The ${label} can't be negative.`);
+    });
+  }
+
   // ---------------------------------------------------------------- input plausibility
   // Values that are valid but outside the usual range for onsite dispersal. These often come from a typo or a unit
   // mix-up (feet for inches, gpm for gph, psi for ft). Each one raises a caution; nothing is blocked.
@@ -705,7 +726,7 @@
       if (raw === '' || raw == null) return;
       const v = num(raw);
       if (!Number.isFinite(v) || (v >= lo && v <= hi)) return;
-      out.push(`Check the input: ${label.charAt(0).toLowerCase() + label.slice(1)} is ${fmt(v, unit)}, outside the usual range of ${fmt(lo, '')} to ${fmt(hi, unit)}.${hint ? ' ' + hint : ''} If the value is correct, this caution can be ignored.`);
+      out.push(`Check the input: ${/^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)} is ${fmt(v, unit)}, outside the usual range of ${fmt(lo, '')} to ${fmt(hi, unit)}.${hint ? ' ' + hint : ''} If the value is correct, this caution can be ignored.`);
     });
     // Demand dosing: the implied gallons per inch shows a feet/inches mix-up or a mismatched height and volume.
     if (s.dose.mode === 'demand' && num(s.dose.drawdownIn) > 0 && num(s.dose.drawdownGal) > 0) {
@@ -723,11 +744,13 @@
     const vMin = num(set.vMin, 2), vMax = num(set.vMax, 5);
     const add = (level, text) => out.push({ level, text });
     plausibility(s, R).forEach(t => add('warn', t));
+    const segName = g => (s.valve.use ? g.label : g.label.replace(' (pump to valve)', '')).toLowerCase();
+    if (s.dose.drainback && ['discharge', 'before'].some(k => num(((s.transport[k] || {}).fit || {}).check) > 0)) add('warn', 'The force main is set to drain back to the pump tank, but the fittings include a check valve. A check valve holds the water in the force main unless it has a weep hole. Remove the check valve or turn off drainback. If the check valve has a weep hole, this caution can be ignored.');
     R.scenarios.forEach(sc => {
       sc.segs.forEach(g => {
         if (g.L <= 0) return;
-        if (g.v > vMax) add('warn', `${sc.label}: velocity in the ${g.label.toLowerCase()} is ${g.v.toFixed(1)} ft/s, above the ${vMax} ft/s guideline. The friction loss at this velocity is included in the TDH; the guideline limits surge (water hammer) pressure when the pump starts and stops. Increase the pipe size or reduce the flow rate.`);
-        else if (g.v < vMin && g.key !== 'discharge') add('info', `${sc.label}: velocity in the ${g.label.toLowerCase()} is ${g.v.toFixed(1)} ft/s, below the ${vMin} ft/s scouring guideline. Solids and biological growth can accumulate in the pipe at low velocity; this matters less if the force main drains back after each dose.`);
+        if (g.v > vMax) add('warn', `${sc.label}: velocity in the ${segName(g)} is ${g.v.toFixed(1)} ft/s, above the ${vMax} ft/s guideline. The friction loss at this velocity is included in the TDH; the guideline limits surge (water hammer) pressure when the pump starts and stops. Increase the pipe size or reduce the flow rate.`);
+        else if (g.v < vMin && g.key !== 'discharge') add('info', `${sc.label}: velocity in the ${segName(g)} is ${g.v.toFixed(1)} ft/s, below the ${vMin} ft/s scouring guideline. Solids and biological growth can accumulate in the pipe at low velocity; this matters less if the force main drains back after each dose.`);
       });
       if (sc.manInlet && sc.manInlet.v > vMax) {
         const mi = sc.manInlet, term = s.systemType === 'spray' ? 'header' : 'manifold';

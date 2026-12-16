@@ -4,7 +4,7 @@ Pump sizing (design flow + total dynamic head) for wastewater dispersal systems,
 
 ## Running it
 - **Online:** https://hydro-action.github.io/tdh-calculator/ (always the current release).
-- **Offline:** download or copy the folder and double-click `index.html`. It opens in your web browser and needs no installation or internet connection. Edge or Chrome is recommended.
+- **Offline:** download or copy the folder and double-click `index.html`. It opens in your web browser and needs no installation. The TDH & Flow Calculator works without an internet connection. The SludgeHammer Design Calculator needs one to make its PDF. Edge or Chrome is recommended.
 
 Saved projects and user-added pumps are stored in the browser for the address the calculator was opened from. The online copy and an offline copy keep separate lists; use **Export** to move a project between them.
 
@@ -48,7 +48,7 @@ The calculator has two brands, Hydro-Action and SludgeHammer. Both use the same 
 
 Hydro-Action uses the hydro-action.com colors (blue #1B75BC and #5697D1, green #006738 and #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text). The logo is `img/logo.svg`. If that file is missing, the page loads the logo from hydro-action.com.
 
-SludgeHammer matches sludgehammer.net and the SludgeHammer Design Calculator. It uses orange #F7982A, black #111, slate #4B5557 and Fira Sans. Write "SludgeHammer®" the first time the name appears, and use SludgeHammer Group, Ltd. as the company name. The logo is `img/sludgehammer-web-logo.svg`, copied from sludgehammer.net. The report prints it 0.6 in high, which is above the 1/2 in minimum in the graphic standards. Orange is used for fills, rules and text on black. Links on a white background use a darker orange (#9A5200) so the text is easy to read.
+SludgeHammer matches sludgehammer.net and the SludgeHammer Design Calculator. It uses orange #F7982A, black #111, slate #4B5557 and Fira Sans. Write "SludgeHammer®" the first time the name appears, and use SludgeHammer Group, Ltd. as the company name. The page footers and the Design Calculator PDF say "SludgeHammer Group, Ltd., a subsidiary of AK Industries". The logo is `img/sludgehammer-web-logo.svg`, copied from sludgehammer.net. The report prints it 0.6 in high, which is above the 1/2 in minimum in the graphic standards. Orange is used for fills, rules and text on black. Links on a white background use a darker orange (#9A5200) so the text is easy to read.
 
 ### Two calculators on the SludgeHammer site
 The SludgeHammer site has two calculators that share one header and footer (`css/sh-site.css` and `js/sh-site.js`). The header is a white bar with the logo and a switch between Treatment Design and Pump TDH & Flow. The footer is a black bar.
@@ -84,9 +84,16 @@ To publish a change (a new pump, a fix):
    ```
    git add -A
    git commit -m "Describe the change"
-   git tag v1.0.1
+   git tag -a v2.2.1 -m "Release 2.2.1"
    git push origin main --follow-tags
    git push sludgehammer main --follow-tags
+   ```
+   The tag needs `-a`. `--follow-tags` skips a tag made without it.
+
+   The push has to be signed in as Hydro-Action. If it fails with error 403, git is using another GitHub account. Run `gh auth switch --user Hydro-Action`, then push with the GitHub CLI sign-in:
+   ```
+   git -c credential.https://github.com.helper= -c credential.https://github.com.helper='!gh auth git-credential' push origin main --follow-tags
+   git -c credential.https://github.com.helper= -c credential.https://github.com.helper='!gh auth git-credential' push sludgehammer main --follow-tags
    ```
 The SludgeHammer address needs a DNS record at the sludgehammer.net DNS host. The record is type `CNAME`, name `calc`, value `hydro-action.github.io`. In the SludgeHammer repository, Settings > Pages has the source set to "GitHub Actions", the custom domain set to `calc.sludgehammer.net`, and "Enforce HTTPS" turned on.
 

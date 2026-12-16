@@ -110,7 +110,7 @@
     P(`M17 112 L22 102 L27 112`, NAVY, 1.2, ''); P(`M17 ${yOff - 8} L22 ${yOff + 2} L27 ${yOff - 8}`, NAVY, 1.2, '');
     P(`M14 ${yOff} H${tx}`, RED, 1, '3 3');
     o.push(`<g paint-order="stroke" stroke="#fff" stroke-width="4">`);
-    T(34, 140, `Static head = ${f1(S.lift)} ft`, { size: 12, w: 700, rot: 0 });
+    T(34, 140, Number.isFinite(parseFloat(S.lift)) ? `Static head = ${f1(S.lift)} ft` : "Static head not entered", { size: 12, w: 700, rot: 0 });
     o.push(`</g>`);
 
     // ---------------- transport line (+ add-ons, valve)

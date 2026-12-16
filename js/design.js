@@ -23,16 +23,16 @@
       food: { bod: 1000, tss: 600, fog: 200, tkn: 100, alk: 250 },
       com: { bod: 300, tss: 300, fog: 50, tkn: 80, alk: 250 },
     },
-    flow: 1424,
-    alk: 300,
-    bod_in: 571,
-    bod_out: 200,
-    tss_in: 400,
-    tss_out: 150,
+    flow: 1500,
+    alk: 400,
+    bod_in: 500,
+    bod_out: 60,
+    tss_in: 300,
+    tss_out: 60,
     fog_in: 150,
-    fog_out: 50,
-    tkn_in: 80,
-    tkn_out: 50,
+    fog_out: 25,
+    tkn_in: 60,
+    tkn_out: 10,
     tn_out: 20,
     nit: true,
     den: false,
@@ -78,7 +78,7 @@
     ["o2cr", "Oxygen recovered by denitrification, not credited", "lb O₂/lb N", "Stoichiometry"],
     ["alkr", "Alkalinity recovered by denitrification", "lb CaCO₃/lb N", "Stoichiometry"],
     ["alkcr", "Share of denitrification alkalinity credited", "%", "Common design practice"],
-    ["giret", "Grease interceptor hydraulic retention", "h at peak hourly flow", "UPC commercial kitchen value"],
+    ["giret", "Grease interceptor hydraulic retention", "h at peak hourly flow", "Older UPC Appendix H, commercial kitchen"],
     ["gicap", "Grease interceptor FOG capture", "%", "Typical"],
     ["gidens", "Density of captured grease", "lb/gal", "Typical"],
     ["yld", "Sludge yield", "lb TSS/lb BOD removed", "Typical"],
@@ -568,6 +568,20 @@
       w.push("Enter a design flow.");
       bad = true;
     }
+    // A blank strength would be counted as zero and lower the airflow
+    const blank = (k) => String(S[k] ?? "").trim() === "";
+    if (!(+S.bod_in > 0)) {
+      w.push("Enter the influent BOD₅.");
+      bad = true;
+    }
+    if (r.nitOn && blank("tkn_in")) {
+      w.push("Enter the influent TKN, or turn off nitrification.");
+      bad = true;
+    }
+    if (S.fogon && blank("fog_in")) {
+      w.push("Enter the influent FOG, or turn off the grease interceptor.");
+      bad = true;
+    }
     if (!(r.sote > 0)) {
       w.push("Tank depth must be greater than the diffuser height.");
       bad = true;
@@ -1037,6 +1051,7 @@
     $("m_n" + (S.models.length - 1)).focus();
   });
   $("resetBtn").addEventListener("click", () => {
+    if (!confirm("Reset to the starting example? This clears the project and any ABG models you added.")) return;
     S = clone(DEF);
     renderForm();
     update();
@@ -1067,6 +1082,7 @@
       .replace(/→/g, "->")
       .replace(/−/g, "-")
       .replace(/α/g, "alpha")
+      .replace(/β/g, "beta")
       .replace(/≤/g, "<=")
       .replace(/≥/g, ">=")
       .replace(/[“”]/g, '"')
@@ -1123,7 +1139,7 @@
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(...SL);
-    doc.text("SludgeHammer, a subsidiary of AK Industries", W - M, 60, { align: "right" });
+    doc.text("SludgeHammer Group, Ltd., a subsidiary of AK Industries", W - M, 60, { align: "right" });
     doc.setFillColor(...OR);
     doc.rect(M, 78, W - 2 * M, 3, "F");
     doc.setFontSize(9.5);
@@ -1222,7 +1238,7 @@
       ["ABG (aerobic bacterial generator)", `${PA(r.m.n)}, ${PA(r.m.s)}, ${f(+r.m.q / LPCF, 2)} CFM`],
       ["Tank depth", `${f(+S.depthIn)} in (model minimum ${f(+r.m.di)} in)`],
       ["Diffuser submersion", `${f(S.sub)} in (${f(+r.m.cl)} in off floor)`],
-      ["Wastewater correction (alpha)", `${ALPHA} (fixed)`],
+      ["Wastewater correction (alpha)", `${ALPHA} (fixed). No correction for dissolved oxygen, beta or temperature.`],
       ["Oxygen design reserve", `${f(+S.res)}%`],
       ["FOG / grease interceptor", S.fogon ? "Considered" : "Not considered"],
     ];
@@ -1373,7 +1389,7 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(...SL);
-      doc.text("For design guidance only. Final designs must meet local regulations. © 2026 SludgeHammer, a subsidiary of AK Industries.", M, H - 28);
+      doc.text("For design guidance only. Final designs must meet local regulations. © 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries.", M, H - 28);
       doc.text(`Page ${i} of ${n}`, W - M, H - 28, { align: "right" });
     }
     return doc;
