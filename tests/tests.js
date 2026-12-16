@@ -503,7 +503,7 @@
   // ------------------------------------------------------------ release: page cache-busting matches the version
   // index.html (TDH & Flow Calculator) and design.html (SludgeHammer Design Calculator).
   function runRelease() {
-    for (const [page, min] of [['index.html', 10], ['design.html', 6]]) {
+    for (const [page, min] of [['index.html', 10], ['design.html', 7]]) {
       let html = '';
       try { const x = new XMLHttpRequest(); x.open('GET', '../' + page, false); x.send(); html = x.status === 200 ? x.responseText : ''; } catch (e) { html = ''; }
       if (!html) { note('release', `could not read ${page} to check the ?v= links`); continue; }
@@ -557,10 +557,99 @@
     check(!txt(Report.build(st, C.compute(st), null)).querySelector('li img, td img, .w img, .eq img'), 'file safety', 'report shows HTML from a project value');
   }
 
-  function run() {
+  // ------------------------------------------------------------ SludgeHammer Design Calculator
+  // Types inputs into design.html (loaded in a frame by run.html) and compares what the page shows
+  // with the formulas below, which are written here and not taken from js/design.js.
+  function runDesign(win) {
+    const d = win.document, $ = id => d.getElementById(id);
+    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new win.Event('input', { bubbles: true })); };
+    const tick = (id, on) => { if ($(id).checked !== on && !$(id).disabled) $(id).click(); };
+    const num = t => parseFloat(String(t).replace(/,/g, ''));
+    const LB = 8.34e-6, GAL = 7.48052, up = v => Math.ceil(v / 10 - 1e-9) * 10;
+    const start = { flow: 1500, bod_in: 500, bod_out: 60, tss_in: 300, tss_out: 60, fog_in: 150, fog_out: 25, tkn_in: 60, tkn_out: 10, tn_out: 20, alk: 400, depthIn: 60, res: 10, gi_hours: 12, gi_pump: 90 };
+    const reset = () => {
+      tick('den', false); tick('nit', true); tick('fogon', true);
+      Object.keys(start).forEach(k => set(k, start[k]));
+    };
+    const notesText = () => $('warns').textContent;
+
+    const jobs = [];
+    for (const flow of [300, 1500, 9000]) for (const bod of [200, 500, 1200]) for (const depth of [45, 60, 96])
+      for (const [nit, den, combine] of [[false, false, true], [true, false, true], [true, true, true], [true, true, false]])
+        for (const fog of [0, 90, 400]) jobs.push({ flow, bod, depth, nit, den, combine, fog, tkn: 40 + bod / 20, tn: flow === 300 ? 14 : 25, res: flow === 9000 ? 20 : 10 });
+    for (const j of jobs) {
+      runs++;
+      reset();
+      tick('fogon', j.fog > 0); tick('nit', j.nit); tick('den', j.den); if (j.den) tick('combine', j.combine);
+      set('flow', j.flow); set('bod_in', j.bod); set('depthIn', j.depth); set('res', j.res);
+      if (j.fog) set('fog_in', j.fog);
+      if (j.nit) { set('tkn_in', j.tkn); set('tn_out', j.tn); }
+      const w = 'design ' + JSON.stringify(j), Q = j.flow, lb = LB * Q;
+      const load = Q * j.bod * LB * 0.75;                                  // after 25% septic tank removal
+      const o2 = (load * 1.5 + (j.nit ? (j.tkn - 10) * lb * 4.6 : 0)) * (1 + j.res / 100);
+      const perCfm = 1440 * 0.01694 * ((j.depth - 8) / 12 * 0.025) * 0.4;  // S-86 diffuser is 8 in off the floor
+      const cfm = o2 / perCfm, unit = 80 / 28.3168466;
+      const zone = up(Math.max(Q, load / 15 * 1000 * GAL));
+      const floor = (zone / GAL / (j.depth / 12)) / (1000 / GAL / 5);
+      const count = Math.max(Math.ceil(cfm / unit - 1e-9), Math.ceil(floor - 1e-9), 1);
+      const gi = j.fog > 100 ? up(Math.max(Q / 12 * 2.5, Q * j.fog * LB * 0.9 * 90 / 7.6 / 0.25, 750)) : 0;
+      let front = up(Q), tnOut = null, ratio = null;
+      if (j.den) {
+        const bio = (j.bod - 60) * lb * 0.05, made = Math.max(0, (j.tkn - 10) * lb - bio) / lb;
+        const tkn = Math.max(0, Math.min(10, j.tkn - bio / lb)), left = Math.min(made, j.tn - tkn);
+        const anox = Math.max((made - left) * lb / 5 * 1000 * GAL, Q * 6 / 24);
+        front = j.combine ? up(Math.max(Q, anox)) : up(Q) + up(anox);
+        tnOut = tkn + left; ratio = Math.max(0, made / (j.tn - tkn) - 1);
+      }
+      const total = gi + front + zone + up(Q * 4 / 24);
+      check(Math.abs(num($('r_cfm').textContent) - cfm) < 0.0501, w, `airflow ${$('r_cfm').textContent}, expected ${cfm.toFixed(2)}`);
+      check(num($('r_n').textContent) === count, w, `units ${$('r_n').textContent}, expected ${count}`);
+      check(Math.abs(num($('r_lpm').textContent) - count * unit) < 0.0501, w, `supplied airflow ${$('r_lpm').textContent}`);
+      check(num($('r_vol').textContent) === total, w, `total volume ${$('r_vol').textContent}, expected ${total}`);
+      const spare = count * unit * perCfm - o2, st = $('r_status').textContent;
+      check(/^Spare oxygen/.test(st) && Math.abs(num(st.replace('Spare oxygen ', '')) - spare) < 0.0501, w, `status "${st}", expected ${spare.toFixed(2)} spare`);
+      if (j.den) {
+        const t = $('train').textContent;
+        const shown = num((t.match(/GPM, ([\d.,]+)× flow/) || [])[1]);
+        check(Math.abs(shown - ratio) < 0.0501, w, `recirculation ${shown}× flow, expected ${ratio.toFixed(2)}`);
+        check(t.includes(`Predicted effluent TN${tnOut.toFixed(1)} mg/L`), w, `predicted TN should be ${tnOut.toFixed(1)}`);
+      }
+    }
+
+    // The starting example has no notes
+    reset();
+    check($('warns').children.length === 0, 'design notes', `the starting example shows "${notesText()}"`);
+    check(d.body.textContent.includes(`Version ${C.VERSION}, released ${C.RELEASE_DATE}`), 'design version', 'the page does not show the version');
+    check(!/average flow|Oxygen demand met/.test(d.body.textContent), 'design wording', 'old wording is still on the page');
+    check([...$('effl').rows].slice(0, 4).every(r => r.cells[3].textContent === '90% or less'), 'design status', 'removal status should read "90% or less"');
+
+    // Missing inputs stop the PDF. The message names the first one.
+    for (const [id, v, msg] of [['flow', '', /design flow/], ['flow', '0', /design flow/], ['bod_in', '', /influent BOD/], ['tkn_in', '', /influent TKN/], ['fog_in', '', /influent FOG/], ['depthIn', '', /[Tt]ank depth/], ['depthIn', '20', /minimum of 36 in/], ['gi_hours', '0', /hours of operation/], ['gi_pump', '', /pump-out/]]) {
+      reset(); set(id, v);
+      $('copyMsg').textContent = '';
+      $('pdfBtn').click();
+      const m = $('copyMsg').textContent;
+      check(/^Fix the inputs first/.test(m) && msg.test(m), 'design PDF', `${id} = "${v}" gives "${m}"`);
+      check($('r_status').textContent === 'Check inputs', 'design PDF', `${id} = "${v}" shows "${$('r_status').textContent}"`);
+      set(id, start[id]);
+      check($('copyMsg').textContent === '', 'design PDF', `the message stays after ${id} is corrected`);
+    }
+
+    // Unusual entries raise a note and change the status. The design still runs.
+    for (const [id, v, msg] of [['flow', 20, 'design flow'], ['flow', 1e12, 'design flow'], ['bod_in', 9000, 'influent BOD₅'], ['tss_in', 6000, 'influent TSS'], ['fog_in', 3000, 'influent FOG'], ['tkn_in', 900, 'influent TKN'], ['alk', 4000, 'influent alkalinity'], ['depthIn', 1e6, 'tank depth'], ['res', 500, 'oxygen design reserve'], ['gi_pump', 900, 'pump-out interval'], ['bod_out', 5000, 'BOD₅ target'], ['tkn_out', 100, 'TKN target']]) {
+      reset(); set(id, v);
+      check(notesText().includes('Check the') && notesText().includes(msg), 'design range', `${id} = ${v} raises no note`);
+      check($('r_status').textContent === 'Check the design notes', 'design range', `${id} = ${v} shows "${$('r_status').textContent}"`);
+    }
+    reset();
+  }
+
+  /** win is the window of design.html. Without it the Design Calculator checks are skipped and a note says so. */
+  function run(win) {
     const t0 = performance.now();
     checks = 0; runs = 0; fails.length = 0; notes.length = 0;
     runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runFileSafety();
+    if (win) runDesign(win); else note('design', 'design.html was not loaded, so the Design Calculator was not checked');
     return { scenarios: runs, checks, fails: fails.slice(), notes: notes.slice(), refs: refs.slice(), version: C.VERSION, ms: Math.round(performance.now() - t0) };
   }
 

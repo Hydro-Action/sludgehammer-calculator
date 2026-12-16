@@ -10,7 +10,22 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag -a v2.2.1 -m "Release 2.2.1"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v2.3.0 -m "Release 2.3.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 2.3.0 (2026-12-16)
+Minor version. The formulas are the same, so existing designs give the same results.
+
+SludgeHammer Design Calculator
+- The PDF and the summary aren't made while a needed input is missing or the tank is below the model's minimum depth. A message says what to fix. The PDF used to print with 0.0 CFM and one unit.
+- Entries outside the usual range, or a target higher than the influent, now add a design note, and the status says "Check the design notes". The design still runs. The ranges are in `USUAL` in `js/design.js`.
+- The status shows the spare oxygen. "Oxygen demand met" was removed because the unit count is rounded up and the demand was always met.
+- The BOD₅, TSS, FOG and TKN status says "90% or less" in place of "OK". It describes the removal entered and isn't a predicted result.
+- The note under Zone Volumes now says the other zones are at the design flow. It used to say average flow.
+- The PDF prints the load conversion as 0.00000834. It used to print as 8.34×10-6.
+- The version number is in the page footer, the PDF footer and the summary.
+
+Tests
+- `tests/run.html` now checks the Design Calculator (airflow, unit count, zone volumes, denitrification, missing inputs and unusual entries).
 
 ## 2.2.1 (2026-12-16)
 Patch version. The formulas are the same. Every design that stays within the new limits below gives the same results.

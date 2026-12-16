@@ -12,7 +12,7 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.2.1';
+  const VERSION = '2.3.0';
   const RELEASE_DATE = '2026-12-16';
 
   // ---------------------------------------------------------------- constants

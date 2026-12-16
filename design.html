@@ -29,8 +29,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SludgeHammer® Design Calculator</title>
     <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
-    <link rel="stylesheet" href="fonts/fonts.css?v=2.2.1" />
-    <link rel="stylesheet" href="css/sh-site.css?v=2.2.1" />
+    <link rel="stylesheet" href="fonts/fonts.css?v=2.3.0" />
+    <link rel="stylesheet" href="css/sh-site.css?v=2.3.0" />
     <style>
       /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
          Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
@@ -122,7 +122,6 @@
       .res { background: #111; color: #fff; border-color: #111; border-top: 4px solid var(--acc); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px 32px; align-items: center; }
       .res .mute, .res .figs span { color: #c9cfd0; }
       .res .status[data-s="ok"] { color: #3ccf8e; }
-      .res .status[data-s="bad"] { color: #ff6b6b; }
       .res .status[data-s="warn"] { color: var(--acc); }
       .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; border-left: 1px solid #3a3f40; padding-left: 28px; }
       .figs b { display: block; font-size: 26px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
@@ -225,7 +224,7 @@
             <button class="pri" id="pdfBtn" type="button">Download PDF</button>
             <button id="copyBtn" type="button">Copy Summary</button>
             <button id="resetBtn" type="button">Reset to Defaults</button>
-            <span id="copyMsg" class="small" style="align-self: center; color: #c9cfd0"></span>
+            <span id="copyMsg" role="status" class="small" style="align-self: center; color: #c9cfd0"></span>
           </div>
         </div>
       </div>
@@ -334,7 +333,7 @@
               </table>
             </div>
             <p class="small mute" style="margin: 10px 0 0">
-              Enter a tank size to see its effect on the results. Leave a box blank to use the recommended volume. Grease interceptor retention is at peak flow. All other zones are at average flow.
+              Enter a tank size to see its effect on the results. Leave a box blank to use the recommended volume. Grease interceptor retention is at peak flow. All other zones are at the design flow.
             </p>
           </div>
         </div>
@@ -439,13 +438,14 @@
           <p><b>Limitations:</b> Assumes buried tanks with wastewater at or above 50 °F. Airflow is the compressor's delivered rate at operating pressure. Confirm mixing, solids handling and local code requirements before final design.</p>
         </div>
         <p class="fine" id="privacy"><b>Privacy:</b> What you enter is saved only in this browser. The calculator doesn't send it anywhere, and it doesn't use cookies or tracking. The online version is hosted by GitHub, which logs visitor IP addresses.</p>
-        <p class="fine">© 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net</p>
+        <p class="fine">© 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net. <span id="appVer"></span></p>
       </div>
     </footer>
 
-    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.2.1"></script>
-    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.2.1"></script>
-    <script src="js/sh-site.js?v=2.2.1"></script>
-    <script src="js/design.js?v=2.2.1"></script>
+    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.3.0"></script>
+    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.3.0"></script>
+    <script src="js/sh-site.js?v=2.3.0"></script>
+    <script src="js/calc.js?v=2.3.0"></script>
+    <script src="js/design.js?v=2.3.0"></script>
   </body>
 </html>

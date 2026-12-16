@@ -84,6 +84,18 @@
     ["yld", "Sludge yield", "lb TSS/lb BOD removed", "Typical"],
     ["solids", "Settled sludge solids", "%", "Typical"],
   ];
+  // Usual range of each entry: input, name, unit, low, high. Outside it, a design note asks for a check.
+  const USUAL = [
+    ["flow", "design flow", "GPD", 50, 100000],
+    ["alk", "influent alkalinity", "mg/L", 0, 1000],
+    ["bod_in", "influent BOD₅", "mg/L", 50, 5000],
+    ["tss_in", "influent TSS", "mg/L", 0, 5000],
+    ["fog_in", "influent FOG", "mg/L", 0, 2000],
+    ["tkn_in", "influent TKN", "mg/L", 0, 500],
+    ["depthIn", "tank depth", "in", 0, 144],
+    ["res", "oxygen design reserve", "%", 0, 100],
+    ["gi_pump", "grease interceptor pump-out interval", "days", 0, 365],
+  ];
   // Application types and typical flow-estimating rates (GPD per unit)
   const APPS = {
     res1: "Residential, single home",
@@ -563,49 +575,45 @@
     const r = calc(),
       c = S.c;
     const w = [];
+    // need() is for inputs the design can't do without. It also stops the PDF and the summary.
     let bad = false;
-    if (!(+S.flow > 0)) {
-      w.push("Enter a design flow.");
+    const need = (t) => {
+      if (!bad) r.need = t;
       bad = true;
+      w.push(t);
+    };
+    if (!(+S.flow > 0)) {
+      need("Enter a design flow.");
     }
     // A blank strength would be counted as zero and lower the airflow
     const blank = (k) => String(S[k] ?? "").trim() === "";
     if (!(+S.bod_in > 0)) {
-      w.push("Enter the influent BOD₅.");
-      bad = true;
+      need("Enter the influent BOD₅.");
     }
     if (r.nitOn && blank("tkn_in")) {
-      w.push("Enter the influent TKN, or turn off nitrification.");
-      bad = true;
+      need("Enter the influent TKN, or turn off nitrification.");
     }
     if (S.fogon && blank("fog_in")) {
-      w.push("Enter the influent FOG, or turn off the grease interceptor.");
-      bad = true;
+      need("Enter the influent FOG, or turn off the grease interceptor.");
     }
     if (!(r.sote > 0)) {
-      w.push("Tank depth must be greater than the diffuser height.");
-      bad = true;
+      need("Tank depth must be greater than the diffuser height.");
     }
     if (+S.depthIn > 0 && +r.m.di > 0 && +S.depthIn < +r.m.di) {
-      w.push(`Tank depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`);
-      bad = true;
+      need(`Tank depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`);
     }
     if (!(+S.depthIn > 0)) {
-      w.push("Enter the tank depth.");
-      bad = true;
+      need("Enter the tank depth.");
     }
     if (!(+r.m.q > 0)) {
-      w.push(`Enter an airflow for the ${r.m.n} under ABG Models.`);
-      bad = true;
+      need(`Enter an airflow for the ${r.m.n} under ABG Models.`);
     }
     if (!(+r.m.v > 0)) w.push(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
     if (S.fogon && r.giNeed && r.giHrsBad) {
-      w.push("Enter grease interceptor hours of operation (1–24). Using 24 h for now.");
-      bad = true;
+      need("Enter grease interceptor hours of operation (1–24). Using 24 h for now.");
     }
     if (S.fogon && r.giNeed && r.giPumpBad) {
-      w.push("Enter a grease interceptor pump-out interval. Using 90 days for now.");
-      bad = true;
+      need("Enter a grease interceptor pump-out interval. Using 90 days for now.");
     }
     {
       const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
@@ -615,6 +623,23 @@
       }
     }
     if (S.den && r.denFeasible && r.nDen <= 0 && r.nitOn) w.push("TN target is met without denitrification. Anoxic zone not needed.");
+    // Entries outside the usual range. The design still runs, and the status asks for a check.
+    let odd = false;
+    for (const [k, l, u, lo, hi] of USUAL) {
+      const v = +S[k];
+      if (!(v > 0) || (v >= lo && v <= hi)) continue;
+      if ((k.startsWith("tkn") && !r.nitOn) || ((k.startsWith("fog") || k === "gi_pump") && !S.fogon)) continue;
+      odd = true;
+      w.push(`Check the ${l}. ${f(v)} ${u} is ${v > hi ? `above the usual ${f(hi)}` : `below the usual ${f(lo)}`}.`);
+    }
+    for (const [p, l] of [["bod", "BOD₅"], ["tss", "TSS"], ["fog", "FOG"], ["tkn", "TKN"]]) {
+      if ((p === "fog" && !S.fogon) || (p === "tkn" && !r.nitOn)) continue;
+      if (+S[p + "_in"] > 0 && +S[p + "_out"] > +S[p + "_in"]) {
+        odd = true;
+        w.push(`Check the ${l} target. It is higher than the influent.`);
+      }
+    }
+    r.odd = odd;
     if (r.sote > 0.5) w.push("SOTE above 50% is outside the tested range.");
     $("r_n").textContent = isFinite(r.n) ? r.n : "–";
     $("r_nlabel").textContent = `${r.m.n} ABG unit${r.n === 1 ? "" : "s"}`;
@@ -632,12 +657,13 @@
     if (bad) {
       st.textContent = "Check inputs";
       st.dataset.s = "warn";
-    } else if (r.margin >= 0) {
-      st.textContent = "Oxygen demand met";
-      st.dataset.s = "ok";
+    } else if (odd) {
+      st.textContent = "Check the design notes";
+      st.dataset.s = "warn";
     } else {
-      st.textContent = "Oxygen deficit";
-      st.dataset.s = "bad";
+      // The unit count is rounded up, so the supply always covers the demand
+      st.textContent = `Spare oxygen ${f(r.margin, 1)} lb/day`;
+      st.dataset.s = "ok";
     }
 
     // Oxygen budget bar, drawn inside the treatment zone card
@@ -682,7 +708,7 @@
         e.style.color = "var(--ok)";
       }
     }
-    $("sbar").innerHTML = `<span><b>${isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${f(r.cfm, 1)}</b> CFM</span><span><b>${f(r.volTot)}</b> gal total</span><span style="color:${bad ? "var(--acc)" : r.margin >= 0 ? "#3ccf8e" : "#ff6b6b"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
+    $("sbar").innerHTML = `<span><b>${isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${f(r.cfm, 1)}</b> CFM</span><span><b>${f(r.volTot)}</b> gal total</span><span style="color:${bad || odd ? "var(--acc)" : "#3ccf8e"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
 
     // Effluent check table and design notes
     const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
@@ -706,8 +732,8 @@
             s = "High removal";
             col = "var(--warn)";
           } else {
-            s = "OK";
-            col = "var(--ok)";
+            s = "90% or less";
+            col = "var(--mute)";
           }
           return `<tr${s === "Not considered" ? ' class="dim"' : ""}><td>${nm[p]}<div class="small mute">${f(i)} → ${f(o)} mg/L</div></td><td class="r num">${f(r[p + "In"], 2)}</td><td class="r num">${f(pct, 0)}%</td><td style="color:${col};font-weight:500">${s}</td></tr>`;
         })
@@ -924,6 +950,8 @@
       R("Residual alkalinity", S.den ? `${cv(S.alk)} − ${f(r.alkUse)} + ${f(r.alkCred)}` : `${cv(S.alk)} − ${f(r.alkUse)}`, f(r.alkRes), "mg/L"),
     ].join("");
     S._r = r;
+    // Clear an old "Fix the inputs first" message once the inputs are complete
+    if (!r.need && $("copyMsg").textContent.startsWith("Fix the inputs")) $("copyMsg").textContent = "";
   }
 
   // Plain-text summary for the Copy Summary button
@@ -949,6 +977,7 @@
       ...r.zones.map((z, i) => `  ${i + 1}. ${z.n}: ${z.off ? "not required" : f(z.v) + " gal" + (z.adj ? `, adjusted from ${f(z.rec)} gal` : "")}`),
       `  Total: ${f(r.volTot)} gal, ${f(r.hrtTot, 1)} h retention`,
       `Sludge: ${f(r.sludgeLb, 2)} lb/day, about ${f(r.sludgeGal * 365)} gal/year at ${c.solids}% solids`,
+      `Calculated with the SludgeHammer Design Calculator, version ${Calc.VERSION}. For design guidance only.`,
     ].join("\n");
   }
 
@@ -1059,6 +1088,10 @@
   });
   $("copyBtn").addEventListener("click", async () => {
     const m = $("copyMsg");
+    if (S._r.need) {
+      m.textContent = "Fix the inputs first. " + S._r.need;
+      return;
+    }
     try {
       await navigator.clipboard.writeText(summary());
       m.textContent = "Copied";
@@ -1077,8 +1110,7 @@
       .replace(/₂/g, "2")
       .replace(/₅/g, "5")
       .replace(/₃/g, "3")
-      .replace(/³/g, "3")
-      .replace(/⁻⁶/g, "-6")
+      .replace(/8\.34×10⁻⁶/g, "0.00000834")
       .replace(/→/g, "->")
       .replace(/−/g, "-")
       .replace(/α/g, "alpha")
@@ -1175,11 +1207,10 @@
       doc.setTextColor(201, 207, 208);
       doc.text(doc.splitTextToSize(k[1], cw - 18), x, by + 47);
     });
-    const stOk = r.margin >= 0;
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(...(stOk ? [60, 207, 142] : [255, 107, 107]));
-    doc.text(PA($("r_status").textContent) + `  |  supplied ${f(r.o2sup, 1)} lb O2/d, balance ${f(r.margin, 1)} lb O2/d`, M + 12, by + bh - 12);
+    doc.setTextColor(...(r.odd ? OR : [60, 207, 142]));
+    doc.text(`${r.odd ? "Check the design notes  |  " : ""}Supplied oxygen ${f(r.o2sup, 1)} lb/day  |  Spare oxygen ${f(r.margin, 1)} lb/day`, M + 12, by + bh - 12);
     let y = by + bh + 8;
     const base = {
       theme: "grid",
@@ -1301,7 +1332,7 @@
         if (d.section === "body" && d.column.index === 4) {
           const t = d.cell.raw;
           d.cell.styles.fontStyle = "bold";
-          d.cell.styles.textColor = /Not considered|No data|No target/.test(t)
+          d.cell.styles.textColor = /Not considered|No data|No target|90% or less/.test(t)
             ? SL
             : /Needs|Not achievable/.test(t)
               ? [196, 22, 28]
@@ -1390,6 +1421,7 @@
       doc.setFontSize(7.5);
       doc.setTextColor(...SL);
       doc.text("For design guidance only. Final designs must meet local regulations. © 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries.", M, H - 28);
+      doc.text(`SludgeHammer Design Calculator, version ${Calc.VERSION} (released ${Calc.RELEASE_DATE}).`, M, H - 18);
       doc.text(`Page ${i} of ${n}`, W - M, H - 28, { align: "right" });
     }
     return doc;
@@ -1398,6 +1430,10 @@
     const m = $("copyMsg");
     if (!window.jspdf || !window.jspdf.jsPDF) {
       m.textContent = "The PDF library didn't load. Reload the page and try again.";
+      return;
+    }
+    if (S._r.need) {
+      m.textContent = "Fix the inputs first. " + S._r.need;
       return;
     }
     m.textContent = "Building PDF…";
@@ -1418,6 +1454,7 @@
   });
 
   // Start
+  $("appVer").textContent = `Version ${Calc.VERSION}, released ${Calc.RELEASE_DATE}.`;
   load();
   renderForm();
   update();

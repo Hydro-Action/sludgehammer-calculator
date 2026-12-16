@@ -64,13 +64,15 @@ To change a brand's names or logo files, edit its entry in `js/brand.js`. The br
 ## Input checks
 Values that are valid but outside the usual range for onsite dispersal raise a **Check the input** caution in the results and the report. These catch typos and unit mix-ups, such as emitter spacing entered in feet instead of inches, emitter flow in gpm instead of gph, or a float drawdown height in feet. Nothing is blocked; if the value is correct, the caution can be ignored. The ranges are listed in `PLAUSIBLE` near the top of the checks in `js/calc.js` and should be reviewed by the engineer responsible for the tool.
 
+The Design Calculator has its own ranges, in `USUAL` in `js/design.js`.
+
 Size limits are different. They stop the calculation, because a mistake such as an extra zero in the lateral count could lock up the page. They are `MAX_LINES`, `MAX_OUTLETS`, `MAX_EMITTERS` and `MAX_HEAD` in `js/calc.js`.
 
 ## Copyright and licenses
 `LICENSE` has the copyright notice. The license files for jsPDF are in `js/vendor`, and the ones for the fonts are in `fonts`. Check https://osv.dev for jsPDF security notices before each release.
 
 ## Versions
-The version number and release date are set at the top of `js/calc.js` and printed in the app header, the report header, and the report footer, so a printed report can be traced to the calculator release that produced it. Exported project files record the version they were saved with. `CHANGELOG.md` lists each release and the release procedure.
+The version number and release date are set at the top of `js/calc.js` and printed in the app header, the report header, and the report footer. The Design Calculator shows them in its page footer and PDF footer. They are there so a printed report can be traced to the calculator release that produced it. Exported project files record the version they were saved with. `CHANGELOG.md` lists each release and the release procedure.
 
 ## Publishing
 The same files are published to two sites.
@@ -89,7 +91,7 @@ To publish a change (a new pump, a fix):
    ```
    git add -A
    git commit -m "Describe the change"
-   git tag -a v2.2.1 -m "Release 2.2.1"
+   git tag -a v2.3.0 -m "Release 2.3.0"
    git push origin main --follow-tags
    git push sludgehammer main --follow-tags
    ```
@@ -112,6 +114,7 @@ The manufacturer spec sheets in `Pumps` are kept on the local computer only (the
 - Invalid inputs (each must give a clear error, not a crash) and inputs that must raise a caution.
 - Input plausibility cautions: defaults raise none, and each unit mix-up case raises one.
 - Engineering trend checks, such as longer pipe giving higher TDH, and textbook hand calculations.
+- SludgeHammer Design Calculator: inputs are typed into `design.html` and the results on the page are compared with separate formulas. Missing inputs must stop the PDF, and unusual entries must raise a design note.
 - Pump library checks: curve shape, operating points, and drip/spray over-pressure.
 - **Reference cases** (`tests/reference-cases.js`): designs with an answer from outside this calculator (hand calculations, PumpSelect, design manuals, manufacturer tools, past sealed designs). The test page shows each one as expected vs. calculated. A case starts as *pending* (listed, not enforced); once any difference is explained, set it to *active* so a later change that moves the answer fails the suite. Instructions are at the top of the file.
 

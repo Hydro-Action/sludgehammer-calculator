@@ -18,7 +18,7 @@
 </head>
 <body>
   <h1>TDH &amp; Flow Calculator: automated tests</h1>
-  <p>Runs every system type through the option matrix, invalid inputs, trend checks and pump library checks. Each result is compared with independent hand-calculation formulas and with the generated report.</p>
+  <p>Runs every system type through the option matrix, invalid inputs, trend checks and pump library checks. The SludgeHammer Design Calculator is tested the same way through its page. Each result is compared with independent hand-calculation formulas and with the generated report.</p>
   <div id="out">Running…</div>
 
   <!-- hidden copy of the app elements that js/app.js expects -->
@@ -38,8 +38,17 @@
   <script src="../js/app.js"></script>
   <script src="reference-cases.js"></script>
   <script src="tests.js"></script>
+  <iframe id="design" title="Design Calculator under test" hidden></iframe>
   <script>
-    const r = TDHTests.run();
+  // The Design Calculator is tested in a frame. Its saved inputs are put back afterward.
+  const KEY = 'shcalc1', kept = localStorage.getItem(KEY), frame = document.getElementById('design');
+  const restore = () => { if (kept === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); };
+  localStorage.removeItem(KEY);
+  frame.onload = () => {
+    let r;
+    try { r = TDHTests.run(frame.contentWindow); }
+    catch (e) { document.getElementById('out').innerHTML = '<p class="fail">FAILED: the tests stopped with an error. See the browser console.</p>'; throw e; }
+    finally { restore(); }
     const esc = s => String(s).replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;');
     const fx = (x, d) => Number.isFinite(x) ? x.toFixed(d) : '—';
     const refTable = r.refs.length ? `<h3>Reference cases (outside answers)</h3>
@@ -52,6 +61,8 @@
       (r.fails.length ? `<h3>Failures</h3><ul>${r.fails.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + refTable +
       (r.notes.length ? `<h3>Notes</h3><ul>${r.notes.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '');
     window.__testResult = r;
+  };
+  frame.src = '../design.html?brand=sludgehammer';
   </script>
 </body>
 </html>
