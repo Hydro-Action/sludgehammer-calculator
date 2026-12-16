@@ -167,6 +167,15 @@ main { padding: 20px; max-width: 1560px; margin: 0 auto; }
   .tab { padding: 10px 10px; }
   main { padding: 12px; }
 }
+/* Fit the title and the buttons to the screen width on phones */
+@media (max-width: 480px) {
+  .brand { min-width: 0; max-width: 100%; }
+  .brand-text { min-width: 0; }
+  .appbar .brand-logo { height: 20px; }
+  .appbar .actions { flex-wrap: wrap; justify-content: flex-end; }
+  .appbar .btn { padding: 7px 10px; }
+  .savestate:empty { display: none; }
+}
 
 /* ---------- form ---------- */
 .frow {

@@ -18,6 +18,9 @@ No calculated values change.
 - Added a SludgeHammer brand. Opened from a SludgeHammer web address, the calculator shows SludgeHammer names, logo and colors. Any other address shows Hydro-Action (`js/brand.js`). The brand name appears in the report header, the "Calculated with" line, the page title and the Start page. Saved projects and exported files work the same for both brands. The SludgeHammer site is published from a second repository (Hydro-Action/sludgehammer-calculator) to https://calc.sludgehammer.net.
 - Added the SludgeHammer Design Calculator to the SludgeHammer site (`design.html` and `js/design.js`). A shared header switches between Treatment Design and Pump TDH & Flow. Its calculations are the same as the earlier standalone version. It now has a light theme only and saves its PDF straight to the computer.
 - With the SludgeHammer brand, the TDH & Flow Calculator now looks like the Design Calculator. It uses Fira Sans, orange #F7982A, a black tab bar and results panel, the sludgehammer.net logo, and black table headers in the report.
+- Minus signs now print correctly in the Design Calculator PDF. They used to print as a quote mark with the letters spread apart. The predicted total nitrogen prints on its own line, and a blank project name prints as "Untitled project".
+- In the Design Calculator, Total N shows "Over recirculation limit" when the target needs more recirculation than the 4× limit. It used to show "Met by denitrification".
+- On phones, the calculator title and the buttons at the top fit the screen width.
 
 ## 2.0.0 (2026-11-20)
 Major version: TDH results change for designs with a manifold or spray header (inlet tee added).

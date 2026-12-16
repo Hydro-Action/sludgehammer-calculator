@@ -710,8 +710,10 @@
           s = "No target";
           col = "var(--mute)";
         } else if (r.tnPred <= o + 0.05) {
-          s = S.den && r.nDen > 0 ? "Met by denitrification" : "OK";
-          col = "var(--ok)";
+          // Meeting the target needs more recirculation than the practical limit
+          const over = S.den && r.nDen > 0 && r.R > c.rmax;
+          s = over ? "Over recirculation limit" : S.den && r.nDen > 0 ? "Met by denitrification" : "OK";
+          col = over ? "var(--warn)" : "var(--ok)";
         } else if (!S.den) {
           s = "Needs denitrification";
           col = "var(--bad)";
@@ -916,7 +918,7 @@
       c = S.c;
     return [
       `SludgeHammer Design Summary`,
-      `Project: ${S.p_name || "Project"}`,
+      `Project: ${S.p_name || "Untitled project"}`,
       `Date: ${$("p_date").value}`,
       `Application: ${APPS[S.app]}`,
       `Design flow: ${f(+S.flow)} GPD, ${S.fmode === "est" ? `estimated from ${f(+S.est_n)} ${plural(estUnit())} at ${f(+S.est_gpd)} GPD` : "known"}`,
@@ -1063,6 +1065,7 @@
       .replace(/³/g, "3")
       .replace(/⁻⁶/g, "-6")
       .replace(/→/g, "->")
+      .replace(/−/g, "-")
       .replace(/α/g, "alpha")
       .replace(/≤/g, "<=")
       .replace(/≥/g, ">=")
@@ -1104,7 +1107,7 @@
       SL = [75, 85, 87],
       RU = [214, 217, 218];
     const logo = await logoPng();
-    const proj = PA(S.p_name || "Project"),
+    const proj = PA(S.p_name || "Untitled project"),
       date = PA($("p_date").value);
     // page 1 header
     if (logo) doc.addImage(logo, "PNG", M, 28, 104, 40);
@@ -1245,7 +1248,7 @@
       columnStyles: {
         0: { cellWidth: 20, halign: "center" },
         1: { cellWidth: 120, fontStyle: "bold" },
-        2: { cellWidth: 68, halign: "right" },
+        2: { cellWidth: 86, halign: "right" },
         3: { cellWidth: 62, halign: "right" },
       },
       didParseCell: (d) => {
@@ -1269,7 +1272,8 @@
     const er = [...document.querySelectorAll("#effl tr")].map((tr) => {
       const td = tr.cells,
         nm = td[0].childNodes[0].textContent,
-        sub = td[0].querySelector("div")?.textContent || "";
+        // keep the line break before "Predicted ..."
+        sub = [...(td[0].querySelector("div")?.childNodes || [])].map((n) => (n.nodeName === "BR" ? "\n" : n.textContent)).join("");
       return [PA(nm), PA(sub), PA(td[1].textContent), PA(td[2].textContent), PA(td[3].textContent)];
     });
     y = T({
@@ -1285,7 +1289,7 @@
             ? SL
             : /Needs|Not achievable/.test(t)
               ? [196, 22, 28]
-              : /High removal/.test(t)
+              : /High removal|Over recirculation/.test(t)
                 ? [163, 90, 0]
                 : [10, 122, 75];
         }
@@ -1384,7 +1388,7 @@
     try {
       const doc = await buildPdf();
       const fn =
-        ("SludgeHammer Design Calc - " + (S.p_name || "Project") + ($("p_date").value ? " - " + $("p_date").value : ""))
+        ("SludgeHammer Design Calc - " + (S.p_name || "Untitled project") + ($("p_date").value ? " - " + $("p_date").value : ""))
           .replace(/[^\p{L}\p{N} ._-]+/gu, " ")
           .replace(/\s+/g, " ")
           .trim() + ".pdf";
