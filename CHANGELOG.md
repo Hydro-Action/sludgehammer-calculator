@@ -5,15 +5,15 @@ Every report prints the calculator version that produced it. Each release below 
 ## Release procedure
 1. Make the change.
 2. Open `tests/run.html` (served from the project folder). All checks must pass, including the active reference cases.
-3. Change `VERSION` and `RELEASE_DATE` at the top of `js/calc.js`, and the `?v=` number on the CSS and script links in `index.html` to match (this makes browsers load the new files; the test suite fails if they differ):
+3. Change `VERSION` and `RELEASE_DATE` at the top of `js/calc.js`, and the `?v=` number on the CSS and script links in `index.html` and `design.html` to match (this makes browsers load the new files; the test suite fails if they differ):
    - patch (1.0.**x**): wording, layout or report formatting; no calculated value changes
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
 5. Commit, tag the commit with the version (`git tag v1.0.1`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
 
-## Unreleased
-No calculated values change.
+## 2.1.0 (2026-12-15)
+Minor version. No calculated values change.
 
 - Added a SludgeHammer brand. Opened from a SludgeHammer web address, the calculator shows SludgeHammer names, logo and colors. Any other address shows Hydro-Action (`js/brand.js`). The brand name appears in the report header, the "Calculated with" line, the page title and the Start page. Saved projects and exported files work the same for both brands. The SludgeHammer site is published from a second repository (Hydro-Action/sludgehammer-calculator) to https://calc.sludgehammer.net.
 - Added the SludgeHammer Design Calculator to the SludgeHammer site (`design.html` and `js/design.js`). A shared header switches between Treatment Design and Pump TDH & Flow. Its calculations are the same as the earlier standalone version. It now has a light theme only and saves its PDF straight to the computer.
