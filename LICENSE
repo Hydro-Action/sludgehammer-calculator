@@ -1,0 +1,14 @@
+Copyright (c) 2026 AK Industries. All rights reserved.
+
+This repository is public so the calculators can be published from it. That does
+not give permission to copy, change, republish or sell the code, text or images.
+Anyone may use the published calculators for free.
+
+Hydro-Action and SludgeHammer are registered trademarks. Other product and company
+names belong to their owners.
+
+These parts came from others and keep their own licenses:
+
+- jsPDF and jsPDF-AutoTable (MIT License). See the license files in js/vendor.
+- Public Sans, Source Sans 3 and Fira Sans (SIL Open Font License 1.1). See the
+  license files in fonts.

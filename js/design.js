@@ -1397,7 +1397,7 @@
   $("pdfBtn").addEventListener("click", async () => {
     const m = $("copyMsg");
     if (!window.jspdf || !window.jspdf.jsPDF) {
-      m.textContent = "PDF library still loading, try again";
+      m.textContent = "The PDF library didn't load. Reload the page and try again.";
       return;
     }
     m.textContent = "Building PDF…";

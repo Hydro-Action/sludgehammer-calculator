@@ -297,7 +297,7 @@
   function stamp() {
     const d = new Date(), pad = x => String(x).padStart(2, '0');
     const now = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    return `<div class="stamp">Calculated with the ${brand().calcName}, version ${esc(C.VERSION)} (released ${esc(C.RELEASE_DATE)}). Report generated ${now}.</div>`;
+    return `<div class="stamp">For design guidance only. Final designs must meet local regulations. Calculated with the ${brand().calcName}, version ${esc(C.VERSION)} (released ${esc(C.RELEASE_DATE)}). Report generated ${now}.</div>`;
   }
 
   /** Documents that minor losses inside the distribution network are neglected, with the inlet velocity as justification. */

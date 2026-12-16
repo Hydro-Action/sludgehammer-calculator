@@ -171,14 +171,14 @@
   function renderStart() {
     const projs = LS.get(KEY_PROJ, {});
     const list = Object.values(projs).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
-    const rows = list.map(p => `<tr data-id="${esc(p.state.id)}" class="${selectedRecent === p.state.id ? 'sel' : ''}"><td>${esc(p.name || 'Untitled')}</td><td>${esc(C.SYSTEM_TYPES[p.state.systemType] ? p.state.systemType.toUpperCase() : '')}</td><td>${esc(new Date(p.savedAt).toLocaleString())}</td><td style="width:30px"><button class="linkbtn" data-del="${esc(p.state.id)}" title="Remove from list">✕</button></td></tr>`).join('');
+    const rows = list.map(p => `<tr data-id="${esc(p.state.id)}" class="${selectedRecent === p.state.id ? 'sel' : ''}"><td><button class="linkbtn" data-open="${esc(p.state.id)}" title="Open this project">${esc(p.name || 'Untitled')}</button></td><td>${esc(C.SYSTEM_TYPES[p.state.systemType] ? p.state.systemType.toUpperCase() : '')}</td><td>${esc(new Date(p.savedAt).toLocaleString())}</td><td style="width:30px"><button class="linkbtn" data-del="${esc(p.state.id)}" title="Remove from list" aria-label="Remove ${esc(p.name || 'Untitled')} from list">✕</button></td></tr>`).join('');
     const ptypes = Object.entries(C.PROJECT_TYPES).map(([k, l]) => `<label class="opt ${S.projectType === k ? 'on' : ''}"><input type="radio" name="ptype" data-path="projectType" value="${k}" data-rerender="1" ${S.projectType === k ? 'checked' : ''}><div><b>${l}</b></div></label>`).join('');
     const stypes = Object.entries(C.SYSTEM_TYPES).map(([k, l]) => `<label class="opt ${S.systemType === k ? 'on' : ''}"><input type="radio" name="stype" data-path="systemType" value="${k}" data-rerender="1" ${S.systemType === k ? 'checked' : ''}><div><b>${l}</b><span>${SYS_DESC[k]}</span></div></label>`).join('');
     $('#page-start').innerHTML = `
       <div class="grid-start">
         <div>
           ${card(B.calcName, `
-            <p style="margin:0 0 10px;line-height:1.5">Calculates the design flow rate and total dynamic head (TDH) for a pump dosing a wastewater dispersal system, and produces a calculation report. Units are US customary (gpm, ft, psi, in).</p>
+            <p style="margin:0 0 10px;line-height:1.5">Calculates the design flow rate and total dynamic head (TDH) for a pump dosing a wastewater dispersal system, and produces a calculation report. Units are US customary (gpm, ft, psi, in). For design guidance only. Final designs must meet local regulations.</p>
             <table class="pspec about">
               <tr><td>System types</td><td>Low pressure distribution; drip (dosing and flushing); spray; non-pressurized; discharge to an outfall or pressurized sewer main; other pressurized device</td></tr>
               <tr><td>Distribution network</td><td>Outlet-by-outlet calculation of each lateral and the manifold, including elevation differences</td></tr>
@@ -189,13 +189,14 @@
               <tr><td>Report</td><td>Inputs, equations with values, results, design checks</td></tr>
             </table>`)}
           ${card('Recent projects', `
-            <div class="recent-wrap">${list.length ? `<table class="list"><thead><tr><th>Project name</th><th>Type</th><th>Saved</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">No saved projects yet. Click <b>Save</b> to keep a project in this list.</div>'}</div>
+            <div class="recent-wrap">${list.length ? `<table class="list"><thead><tr><th>Project name</th><th>Type</th><th>Saved</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">No saved projects yet. Click <b>Save</b> to keep a project in this list.</div>'}</div>
             <div class="btnrow">
               <button class="btn" id="stNew">New</button>
               <button class="btn" id="stOpen" ${selectedRecent ? '' : 'disabled'}>Open</button>
               <button class="btn" id="stBrowse">Browse…</button>
             </div>
-            <div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">Projects saved with <b>Save</b> are stored in this browser. Use <b>Export</b> to save a .tdh.json file you can share, back up, or open on another computer with <b>Browse…</b>.</div>`)}
+            <div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">Projects saved with <b>Save</b> are stored in this browser. Use <b>Export</b> to save a .tdh.json file you can share, back up, or open on another computer with <b>Browse…</b>.</div>
+            <div class="help" id="privacy" style="font-size:12px;color:var(--faint);margin-top:8px"><b>Privacy:</b> What you enter is saved only in this browser. The calculator doesn't send it anywhere, and it doesn't use cookies or tracking. The online version is hosted by GitHub, which logs visitor IP addresses.</div>`)}
         </div>
         <div>
           ${card('Project information', `
@@ -217,10 +218,11 @@
         </div>
       </div>`;
     linkLabels($('#page-start'));
-    $$('#page-start tbody tr').forEach(tr => {
-      tr.addEventListener('click', e => { if (e.target.dataset.del) return; selectedRecent = tr.dataset.id; renderStart(); });
-      tr.addEventListener('dblclick', () => openSaved(tr.dataset.id));
+    $$('#page-start tr[data-id]').forEach(tr => {
+      tr.addEventListener('click', e => { if (e.target.closest('button')) return; selectedRecent = tr.dataset.id; renderStart(); });
+      tr.addEventListener('dblclick', e => { if (!e.target.closest('button')) openSaved(tr.dataset.id); });
     });
+    $$('#page-start [data-open]').forEach(b => b.addEventListener('click', () => openSaved(b.dataset.open)));
     $$('#page-start [data-del]').forEach(b => b.addEventListener('click', () => {
       const p = LS.get(KEY_PROJ, {});
       if (!confirm(`Remove "${(p[b.dataset.del] || {}).name || 'Untitled'}" from the recent projects list?`)) return;
@@ -395,10 +397,22 @@
   const rr = (k, v, unit, o = {}) => `<div class="rrow ${o.cls || ''}"><span class="k">${o.flag ? '<span class="flag"></span>' : ''}${k}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ''}</span></div>`;
   const multi = (vals, d, unit) => vals.map(v => fmt(v, d)).join(' / ') + (unit ? `<small>${unit}</small>` : '');
 
+  // Shows an input error next to its field, as well as at the top of the results.
+  function markFieldError() {
+    $$('#page-params .field-err').forEach(e => { e.outerHTML = ''; });
+    $$('#page-params [aria-invalid]').forEach(e => { e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
+    if (!R || !R.errorPath) return;
+    const f = $(`#page-params [data-path="${R.errorPath}"]`), row = f && f.closest('.frow');
+    if (!row) return;
+    f.setAttribute('aria-invalid', 'true');
+    f.setAttribute('aria-describedby', 'fieldErr');
+    row.insertAdjacentHTML('beforeend', `<div class="field-err" id="fieldErr">${esc(R.errors[0])}</div>`);
+  }
   function renderResults() {
     const cc = $('#colCalc'), cs = $('#colStatic');
     if (!cc) return;
     if (!R || R.sys !== S.systemType) recompute(); // keep results in step with the inputs
+    markFieldError();
     const db = $('#diagBox');
     if (db) { try { db.innerHTML = Diagram.render(S, R); } catch (e) { db.innerHTML = `<div class="empty">The diagram can't be drawn until the input errors are fixed.</div>`; } }
     if (R.errors.length) {
@@ -793,7 +807,7 @@
   let currentTab = 'start';
   function showTab(t) {
     currentTab = t;
-    $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    $$('.tab').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t));
     renderCurrent();
     window.scrollTo(0, 0);

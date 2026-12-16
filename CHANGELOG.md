@@ -12,6 +12,25 @@ Every report prints the calculator version that produced it. Each release below 
 4. Add an entry below. For a major change, list which results move and by how much.
 5. Commit, tag the commit with the version (`git tag -a v2.2.1 -m "Release 2.2.1"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
 
+## 2.2.1 (2026-12-16)
+Patch version. The formulas are the same. Every design that stays within the new limits below gives the same results.
+
+TDH & Flow Calculator
+- A very large lateral count, a very long lateral or a very small outlet spacing used to lock up the page, and reloading didn't clear it. These inputs now show an error. The limits are 500 laterals or distribution lines per zone, 5,000 orifices or spray heads per zone, 20,000 drip emitters per zone, and 10,000 ft of head at the zone inlet.
+- A size limit, a blank length or a negative length now shows its message next to the field as well as above the results.
+- Saved projects can be opened with the keyboard. The project name in Recent projects is now a button that opens the project.
+- The page buttons (Start, Parameters, Chart, Report) tell screen readers which page is open.
+- The unit on grayed-out pipe fields and the OK and CAUTION labels are darker.
+- The Start tab and the report say "For design guidance only. Final designs must meet local regulations."
+
+SludgeHammer Design Calculator
+- The PDF library was updated (jsPDF 2.5.1 to 4.2.1, jsPDF-AutoTable 3.8.2 to 5.0.9). The old jsPDF version had published security problems.
+
+Both calculators
+- The PDF library and the fonts are now stored with the calculator. Nothing loads from Google or cdnjs, and the PDF works without an internet connection.
+- A privacy note says what is saved and where.
+- A `LICENSE` file states the copyright and lists the licenses of the PDF library and fonts.
+
 ## 2.2.0 (2026-12-16)
 Minor version. The formulas are the same, so a design with every input filled in gives the same results.
 

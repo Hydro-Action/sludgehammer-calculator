@@ -288,14 +288,25 @@
       ['Spray multiple heads, zero spacing', 'spray', s => { s.spray.spacing = 0; }],
       ['Gravity zero flow', 'gravity', s => { s.gravity.Q = 0; }],
       ['Discharge zero flow', 'discharge', s => { s.discharge.Q = ''; }],
+      ['too many LPD laterals', 'lpd', s => { s.lpd.nLat = 100000; }, 'lpd.nLat'],
+      ['LPD lateral far too long', 'lpd', s => { s.lpd.latLen = 1e8; }, 'lpd.spacing'],
+      ['LPD spacing far too small', 'lpd', s => { s.lpd.spacing = 0.000001; }, 'lpd.spacing'],
+      ['too many drip laterals', 'drip', s => { s.drip.nLat = 1e9; }, 'drip.nLat'],
+      ['drip spacing far too small', 'drip', s => { s.drip.emSpacing = 0.000001; }, 'drip.emSpacing'],
+      ['too many spray heads', 'spray', s => { s.spray.nHeads = 1e8; }, 'spray.nHeads'],
+      ['too many spray lines', 'spray', s => { s.spray.nBranches = 1e8; }, 'spray.nBranches'],
+      ['head far too high', 'spray', s => { s.spray.nBranches = 10; s.spray.nHeads = 500; }],
       ['Main no max pressure', 'discharge', s => { s.discharge.mode = 'main'; s.discharge.pMax = ''; }],
       ['Main min > max', 'discharge', s => { s.discharge.mode = 'main'; s.discharge.pMax = 10; s.discharge.pMin = 20; }]
     ];
-    cases.forEach(([name, type, f]) => {
+    cases.forEach(([name, type, f, path]) => {
       const s = base(type); f(s);
       let R;
+      const t0 = performance.now();
       try { R = C.compute(s); } catch (e) { check(false, 'invalid: ' + name, 'compute threw instead of reporting an error: ' + e.message); return; }
       check(R.errors.length > 0, 'invalid: ' + name, 'no error reported');
+      check(performance.now() - t0 < 1000, 'invalid: ' + name, 'took longer than 1 second');
+      if (path) check(R.errorPath === path, 'invalid: ' + name, `message should be at ${path}, found ${R.errorPath}`);
       try { const h = Report.build(s, R, null); check(!/NaN|undefined/.test(txt(h).textContent), 'invalid: ' + name, 'error report contains NaN/undefined'); }
       catch (e) { check(false, 'invalid: ' + name, 'report threw: ' + e.message); }
       try { Diagram.render(s, R); } catch (e) { check(false, 'invalid: ' + name, 'diagram threw: ' + e.message); }
@@ -492,11 +503,12 @@
   // ------------------------------------------------------------ release: page cache-busting matches the version
   // index.html (TDH & Flow Calculator) and design.html (SludgeHammer Design Calculator).
   function runRelease() {
-    for (const [page, min] of [['index.html', 9], ['design.html', 3]]) {
+    for (const [page, min] of [['index.html', 10], ['design.html', 6]]) {
       let html = '';
       try { const x = new XMLHttpRequest(); x.open('GET', '../' + page, false); x.send(); html = x.status === 200 ? x.responseText : ''; } catch (e) { html = ''; }
       if (!html) { note('release', `could not read ${page} to check the ?v= links`); continue; }
-      const links = html.match(/(?:src|href)="(?:js|css)\/[^"]+"/g) || [];
+      const links = html.match(/(?:src|href)="(?:js|css|fonts)\/[^"]+"/g) || [];
+      check(!/<(?:script|link)[^>]+(?:src|href)="https?:/.test(html), 'release', `${page} loads a script, style or font from another site`);
       check(links.length >= min, 'release', `expected ${min} local script/style links in ${page}, found ${links.length}`);
       links.forEach(l => check(l.includes('?v=' + C.VERSION + '"'), 'release', `${l} in ${page} does not end in ?v=${C.VERSION} (VERSION in js/calc.js)`));
     }
@@ -520,6 +532,7 @@
       const t = txt(h).textContent;
       check(t.includes(b.company.replace(/&amp;/g, '&')), 'brand', `${b.id} report should name ${b.company}`);
       check(h.includes(b.calcName), 'brand', `${b.id} report stamp should name the ${b.name} calculator`);
+      check(t.includes('For design guidance only. Final designs must meet local regulations.'), 'brand', `${b.id} report should have the design guidance statement`);
       check(h.includes('src="' + b.reportLogo + '"'), 'brand', `${b.id} report should use ${b.reportLogo}`);
       Object.values(root.BRANDS).filter(o => o !== b).forEach(o => check(!t.includes(o.name), 'brand', `${b.id} report mentions ${o.name}`));
       [b.logo, b.reportLogo].forEach(f => {

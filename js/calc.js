@@ -12,7 +12,7 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.2.0';
+  const VERSION = '2.2.1';
   const RELEASE_DATE = '2026-12-16';
 
   // ---------------------------------------------------------------- constants
@@ -182,7 +182,7 @@
    * critical (lowest pressure) lateral end receives hTarget.
    * spec = {nConn, runsPerConn, connSpacing, firstConnLen, dMan, frMan, connDz, manFeed, run}
    */
-  function networkSolve(spec, hTarget) {
+  function networkSolve(spec, hTarget, maxHead = Infinity) {
     const center = spec.manFeed === 'center' && spec.nConn > 1;
     const nCalc = center ? Math.ceil(spec.nConn / 2) : spec.nConn;
     const mult = center ? 2 : 1;
@@ -190,6 +190,8 @@
     let hFar = hTarget, sol = null;
     for (let it = 0; it < 50; it++) {
       sol = networkPass(spec, nCalc, hFar, firstLen);
+      // Each pass only raises the head, so a first pass over the limit can't come back under it.
+      if (!(sol.hInlet <= maxHead)) throw new Error(`The head needed at the zone inlet is more than ${MAX_HEAD.toLocaleString('en-US')} ft. Check the pipe sizes, pipe lengths and number of outlets.`);
       const minEnd = Math.min(...sol.conns.map(c => c.hEnd));
       const diff = hTarget - minEnd;
       if (Math.abs(diff) < 1e-5) break;
@@ -262,6 +264,20 @@
     return { what, pipe: seg.pipe, d, L, Q, v, hf, sumK, hm, fits, raw, total: raw * (1 + sf / 100), vol: L * galPerFt(d) };
   }
 
+  // ---------------------------------------------------------------- size limits
+  // Upper limits that keep a typing mistake (an extra zero, a spacing in the wrong unit) from locking up the page.
+  // They are far above any real dispersal zone.
+  const MAX_LINES = 500;        // laterals or distribution lines per zone
+  const MAX_OUTLETS = 5000;     // orifices or spray heads per zone
+  const MAX_EMITTERS = 20000;   // drip emitters per zone
+  const MAX_HEAD = 10000;       // ft, pressure head needed at the zone inlet
+  // An input error. path names the input, so the page can show the message next to the field.
+  function inputError(message, path) { const e = new Error(message); e.path = path; return e; }
+  function checkSize(lines, perLine, w) {
+    if (lines > MAX_LINES) throw inputError(`${w.sys}: the calculator allows up to ${MAX_LINES} ${w.lines} per zone.`, w.linePath);
+    if (lines * perLine > w.max) throw inputError(`${w.sys}: the calculator allows up to ${w.max.toLocaleString('en-US')} ${w.outlets} per zone, and these inputs come to more than that. ${w.hint}`, w.outletPath);
+  }
+
   // ---------------------------------------------------------------- system models
   function frFor(settings, C) { return { method: settings.method, C: C || num(settings.cPVC, 150), eps: num(settings.eps, 5e-6) }; }
 
@@ -269,9 +285,10 @@
     const L = s.lpd, set = s.settings;
     const fr = frFor(set);
     const nLat = Math.round(num(L.nLat));
-    if (!(nLat >= 1)) throw new Error('LPD: number of laterals must be at least 1');
+    if (!(nLat >= 1)) throw inputError('LPD: number of laterals must be at least 1', 'lpd.nLat');
     const dLat = pipeId(L.latPipe, 'Lateral pipe');
     const geo = lateralGeometry(num(L.latLen), num(L.spacing), num(L.nOverride), 'Lateral');
+    checkSize(nLat, geo.n, { sys: 'LPD', lines: 'laterals', outlets: 'orifices', max: MAX_OUTLETS, hint: 'Check the lateral length, orifice spacing and number of laterals.', linePath: 'lpd.nLat', outletPath: 'lpd.spacing' });
     const orifD = num(L.orifice);
     const cd = num(L.cd, 0.6);
     const run = { n: geo.n, spacing: num(L.spacing), firstLen: geo.firstLen, d: dLat, fr, emitter: makeEmitter({ type: 'orifice', d: orifD, cd }), endFlow: 0, dz: num(L.latDz) };
@@ -302,13 +319,14 @@
     const S = s.spray, set = s.settings;
     const fr = frFor(set);
     const n = Math.round(num(S.nHeads));
-    if (!(n >= 1)) throw new Error('Spray: number of heads must be at least 1');
+    if (!(n >= 1)) throw inputError('Spray: number of heads must be at least 1', 'spray.nHeads');
     const dLine = pipeId(S.linePipe, 'Spray distribution line');
     const ratedQ = num(S.ratedQ), ratedP = num(S.ratedP), x = num(S.x, 0.5);
     if (!(ratedQ > 0 && ratedP > 0)) throw new Error('Spray: enter the head rated flow and rated pressure');
     const run = { n, spacing: num(S.spacing), firstLen: num(S.firstLen), d: dLine, fr, emitter: makeEmitter({ type: 'power', qRef: ratedQ, pRef: ratedP, x }), endFlow: 0, dz: num(S.latDz) };
     if (n > 1 && !(run.spacing > 0)) throw new Error('Spray: head spacing must be greater than zero');
     const nConn = Math.max(1, Math.round(num(S.nBranches, 1)));
+    checkSize(nConn, n, { sys: 'Spray', lines: 'distribution lines', outlets: 'spray heads', max: MAX_OUTLETS, hint: 'Check the heads per line and the number of lines.', linePath: 'spray.nBranches', outletPath: 'spray.nHeads' });
     const dMan = nConn > 1 ? pipeId(S.manPipe, 'Spray header pipe') : dLine;
     const spec = { nConn, runsPerConn: 1, connSpacing: num(S.branchSpacing), dMan, frMan: fr, connDz: 0, manFeed: 'end', run };
     const hEnd = num(S.reqP) * FT_PER_PSI;
@@ -329,11 +347,12 @@
     const frPVC = frFor(set);
     const frDrip = frFor(set, num(D.latC, 140));
     const nLat = Math.round(num(D.nLat));
-    if (!(nLat >= 1)) throw new Error('Drip: number of laterals must be at least 1');
+    if (!(nLat >= 1)) throw inputError('Drip: number of laterals must be at least 1', 'drip.nLat');
     const dLat = num(D.latId);
     if (!(dLat > 0)) throw new Error('Drip: enter the dripline inside diameter');
     const spacingFt = num(D.emSpacing) / 12;
     const geo = lateralGeometry(num(D.latLen), spacingFt, 0, 'Dripline lateral');
+    checkSize(nLat, geo.n, { sys: 'Drip', lines: 'laterals', outlets: 'emitters', max: MAX_EMITTERS, hint: 'Check the lateral length, emitter spacing and number of laterals.', linePath: 'drip.nLat', outletPath: 'drip.emSpacing' });
     const pc = D.emType !== 'npc';
     const qEm = num(D.emQ) / 60; // gph -> gpm
     if (!(qEm > 0)) throw new Error('Drip: enter the emitter flow rate');
@@ -457,7 +476,7 @@
       else if (s.systemType === 'drip') model = dripModel(s);
 
       if (model) {
-        const net = networkSolve(model.spec, model.hEnd);
+        const net = networkSolve(model.spec, model.hEnd, MAX_HEAD);
         design = buildScenario(s, s.systemType === 'drip' ? 'Dosing' : 'Design', net.Q, net.hInlet, net.Q, net, null, model);
         R.model = model;
       } else if (s.systemType === 'discharge') {
@@ -477,7 +496,7 @@
       if (s.systemType === 'drip' && s.drip.flush) {
         const fl = dripFlush(s, model);
         const fspec = Object.assign({}, model.spec, { run: Object.assign({}, model.spec.run, { endFlow: fl.qFlush }) });
-        const fnet = networkSolve(fspec, fl.hEnd);
+        const fnet = networkSolve(fspec, fl.hEnd, MAX_HEAD);
         R.flush = fl;
         R.scenarios.push(buildScenario(s, 'Flushing', fnet.Q, fnet.hInlet, design.Q, fnet, { flush: fl }, model));
       }
@@ -498,6 +517,7 @@
       R.checks = checks(s, R, model);
     } catch (e) {
       R.errors.push(e.message || String(e));
+      if (e.path) R.errorPath = e.path;
     }
     return R;
   }
@@ -680,8 +700,8 @@
     REQUIRED.forEach(([path, label, neg, when]) => {
       if (when && !when(s)) return;
       const v = parseFloat(path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), s));
-      if (!Number.isFinite(v)) throw new Error(`Enter the ${label} (ft). Enter 0 if there is none.`);
-      if (v < 0 && !neg) throw new Error(`The ${label} can't be negative.`);
+      if (!Number.isFinite(v)) throw inputError(`Enter the ${label} (ft). Enter 0 if there is none.`, path);
+      if (v < 0 && !neg) throw inputError(`The ${label} can't be negative.`, path);
     });
   }
 

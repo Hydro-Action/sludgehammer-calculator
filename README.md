@@ -4,7 +4,7 @@ Pump sizing (design flow + total dynamic head) for wastewater dispersal systems,
 
 ## Running it
 - **Online:** https://hydro-action.github.io/tdh-calculator/ (always the current release).
-- **Offline:** download or copy the folder and double-click `index.html`. It opens in your web browser and needs no installation. The TDH & Flow Calculator works without an internet connection. The SludgeHammer Design Calculator needs one to make its PDF. Edge or Chrome is recommended.
+- **Offline:** download or copy the folder and double-click `index.html`. It opens in your web browser and needs no installation. Both calculators work without an internet connection. Edge or Chrome is recommended.
 
 Saved projects and user-added pumps are stored in the browser for the address the calculator was opened from. The online copy and an offline copy keep separate lists; use **Export** to move a project between them.
 
@@ -46,14 +46,14 @@ Pumps are grouped by category on the Chart tab. The categories are high-head eff
 ## Branding
 The calculator has two brands, Hydro-Action and SludgeHammer. Both use the same calculations, pumps, tests and version number. Only the names, logos and colors change. `js/brand.js` picks the brand from the web address. A host name with "sludgehammer" in it gets SludgeHammer, and every other address gets Hydro-Action. To see a brand on this computer, add `?brand=sludgehammer` or `?brand=hydroaction` to the address.
 
-Hydro-Action uses the hydro-action.com colors (blue #1B75BC and #5697D1, green #006738 and #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text). The logo is `img/logo.svg`. If that file is missing, the page loads the logo from hydro-action.com.
+Hydro-Action uses the hydro-action.com colors (blue #1B75BC and #5697D1, green #006738 and #3B8E57, navy #0C222E) and fonts (Public Sans for headings, Source Sans for body text). The fonts for both brands are in the `fonts` folder. The logo is `img/logo.svg`. If that file is missing, the page loads the logo from hydro-action.com.
 
 SludgeHammer matches sludgehammer.net and the SludgeHammer Design Calculator. It uses orange #F7982A, black #111, slate #4B5557 and Fira Sans. Write "SludgeHammer®" the first time the name appears, and use SludgeHammer Group, Ltd. as the company name. The page footers and the Design Calculator PDF say "SludgeHammer Group, Ltd., a subsidiary of AK Industries". The logo is `img/sludgehammer-web-logo.svg`, copied from sludgehammer.net. The report prints it 0.6 in high, which is above the 1/2 in minimum in the graphic standards. Orange is used for fills, rules and text on black. Links on a white background use a darker orange (#9A5200) so the text is easy to read.
 
 ### Two calculators on the SludgeHammer site
 The SludgeHammer site has two calculators that share one header and footer (`css/sh-site.css` and `js/sh-site.js`). The header is a white bar with the logo and a switch between Treatment Design and Pump TDH & Flow. The footer is a black bar.
 
-`design.html` and `js/design.js` are the SludgeHammer Design Calculator. It sizes the ABG count, airflow, treatment zone volumes and grease interceptor. Its page styles are inside `design.html`. The PDF is built with jsPDF and jsPDF-AutoTable, which load from cdnjs. Inputs are saved in the browser under the key `shcalc1`.
+`design.html` and `js/design.js` are the SludgeHammer Design Calculator. It sizes the ABG count, airflow, treatment zone volumes and grease interceptor. Its page styles are inside `design.html`. The PDF is built with jsPDF and jsPDF-AutoTable, which are in `js/vendor`. Inputs are saved in the browser under the key `shcalc1`.
 
 `index.html` is this TDH & Flow Calculator, shown in the SludgeHammer colors and fonts.
 
@@ -63,6 +63,11 @@ To change a brand's names or logo files, edit its entry in `js/brand.js`. The br
 
 ## Input checks
 Values that are valid but outside the usual range for onsite dispersal raise a **Check the input** caution in the results and the report. These catch typos and unit mix-ups, such as emitter spacing entered in feet instead of inches, emitter flow in gpm instead of gph, or a float drawdown height in feet. Nothing is blocked; if the value is correct, the caution can be ignored. The ranges are listed in `PLAUSIBLE` near the top of the checks in `js/calc.js` and should be reviewed by the engineer responsible for the tool.
+
+Size limits are different. They stop the calculation, because a mistake such as an extra zero in the lateral count could lock up the page. They are `MAX_LINES`, `MAX_OUTLETS`, `MAX_EMITTERS` and `MAX_HEAD` in `js/calc.js`.
+
+## Copyright and licenses
+`LICENSE` has the copyright notice. The license files for jsPDF are in `js/vendor`, and the ones for the fonts are in `fonts`. Check https://osv.dev for jsPDF security notices before each release.
 
 ## Versions
 The version number and release date are set at the top of `js/calc.js` and printed in the app header, the report header, and the report footer, so a printed report can be traced to the calculator release that produced it. Exported project files record the version they were saved with. `CHANGELOG.md` lists each release and the release procedure.
