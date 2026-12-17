@@ -543,6 +543,32 @@
     root.BRAND = keep;
   }
 
+  // Starting example values stay marked until changed or confirmed, and the report lists the ones left.
+  function runExamples() {
+    const A = root.TDHApp, w = 'examples';
+    const fresh = A.withState({});
+    check(fresh.examples.includes('lift') && fresh.examples.includes('transport.before.L') && fresh.examples.includes('lpd.nLat'), w, 'a new project should mark the job inputs as examples');
+    check(!fresh.examples.some(p => /^(settings|chart|info|valve)\.|\.cd$|\.maxVar$/.test(p)), w, 'design criteria or project details are marked as examples');
+    const old = clone(fresh); delete old.examples; old.lift = 12;
+    const opened = A.withState(old);
+    check(!opened.examples.includes('lift') && opened.examples.includes('transport.before.L'), w, 'an older project should mark only the values still at their starting value');
+    check(A.withState(Object.assign(clone(fresh), { examples: [] })).examples.length === 0, w, 'confirmed values came back as examples');
+    const S = A.getState(), keep = clone(S);
+    Object.assign(S, clone(fresh), { systemType: 'lpd' });
+    const names = A.examplesInUse().names;
+    check(names.includes('Static head (elevation lift)') && names.includes('Force main fittings') && names.includes('Orifice spacing'), w, `the LPD example list is missing a field: ${names.join(', ')}`);
+    check(!names.some(n => /drip|spray|zone force main/i.test(n)), w, `fields this project doesn't use are listed: ${names.join(', ')}`);
+    S.examples = [];
+    check(A.examplesInUse().names.length === 0, w, 'values listed after they were confirmed');
+    Object.keys(S).forEach(k => delete S[k]); Object.assign(S, keep);
+    const s = base('lpd'), R = C.compute(s), data = { system: R.curve, duty: [], pumps: [] };
+    const withEx = txt(Report.build(s, R, data, ['Force main length', 'Orifice spacing'])).textContent;
+    check(/still uses starting example values/.test(withEx) && withEx.includes('Force main length, Orifice spacing'), w, 'the report does not list the example values left');
+    const without = txt(Report.build(s, R, data, [])).textContent;
+    check(!/starting example/.test(without), w, 'the report warns with no example values left');
+    check(without.includes(C.CHECKED_NOTE), w, 'the report does not say what the results were checked against');
+  }
+
   // Opening a project file must not let it put HTML on the page.
   function runFileSafety() {
     const bad = '140<img src=x onerror=alert(1)>';
@@ -552,7 +578,7 @@
     const c = root.TDHApp.withState(st);
     check(!/<img/.test(JSON.stringify(c)), 'file safety', 'HTML kept in a number or list value');
     check(c.info.name === st.info.name && c.addons[0].label === '2" meter', 'file safety', 'typed text was changed');
-    const plain = clone(root.TDHApp.defaultState());
+    const plain = clone(root.TDHApp.withState({}));
     check(JSON.stringify(root.TDHApp.withState(plain)) === JSON.stringify(plain), 'file safety', 'a normal project changed when opened');
     check(!txt(Report.build(st, C.compute(st), null)).querySelector('li img, td img, .w img, .eq img'), 'file safety', 'report shows HTML from a project value');
   }
@@ -572,6 +598,21 @@
       Object.keys(start).forEach(k => set(k, start[k]));
     };
     const notesText = () => $('warns').textContent;
+
+    // A fresh page marks the starting example values, and the first PDF click names them instead of building it.
+    // Hidden boxes (Bedrooms, while the flow is known) stay marked until they're used, so they aren't counted.
+    const exCount = () => [...d.querySelectorAll('input.ex, select.ex')].filter(e => !e.disabled && !e.closest('[hidden]')).length;
+    check(exCount() === 16 && !$('exNote').hidden && /^16 values/.test($('exNoteText').textContent), 'design examples', `a fresh page marks ${exCount()} example values: "${$('exNoteText').textContent}"`);
+    $('copyMsg').textContent = '';
+    $('pdfBtn').click();
+    check(/^Still the starting example: Application, Design flow/.test($('copyMsg').textContent), 'design examples', `the first PDF click says "${$('copyMsg').textContent}"`);
+    set('flow', 1600);
+    check(!$('flow').classList.contains('ex') && exCount() === 15, 'design examples', 'a changed value is still marked as an example');
+    set('flow', 1500);
+    $('exOk').click();
+    check(exCount() === 0 && $('exNote').hidden, 'design examples', '"These values are right" leaves values marked');
+    check($('checkedNote').textContent.includes('not been checked against an outside design'), 'design examples', 'the page does not say what the results were checked against');
+    $('copyMsg').textContent = '';
 
     const jobs = [];
     for (const flow of [300, 1500, 9000]) for (const bod of [200, 500, 1200]) for (const depth of [45, 60, 96])
@@ -648,7 +689,7 @@
   function run(win) {
     const t0 = performance.now();
     checks = 0; runs = 0; fails.length = 0; notes.length = 0;
-    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runFileSafety();
+    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runExamples(); runFileSafety();
     if (win) runDesign(win); else note('design', 'design.html was not loaded, so the Design Calculator was not checked');
     return { scenarios: runs, checks, fails: fails.slice(), notes: notes.slice(), refs: refs.slice(), version: C.VERSION, ms: Math.round(performance.now() - t0) };
   }

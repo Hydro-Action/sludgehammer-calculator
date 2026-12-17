@@ -126,6 +126,14 @@
     "p_name", "p_date", "flow", "est_n", "est_gpd", "alk", "bod_in", "bod_out", "tss_in", "tss_out", "fog_in",
     "fog_out", "tkn_in", "tkn_out", "tn_out", "gi_hours", "gi_pump", "depthIn", "res",
   ];
+  // Job inputs that start at an example value. Each stays marked as an example until it is changed or the user
+  // says it's right. Any left in use are named before the PDF or summary goes out, and on both of them.
+  const EX_KEYS = [
+    "app", "flow", "est_n", "alk", "bod_in", "bod_out", "tss_in", "tss_out", "fog_in", "fog_out", "tkn_in", "tkn_out",
+    "tn_out", "model", "depthIn", "gi_hours", "gi_pump",
+  ];
+  // What the results have been checked against so far. Update it when an outside design is added to the tests.
+  const CHECKED_NOTE = "These results have not been checked against an outside design yet.";
   const K = 8.34e-6,
     LPCF = 28.3168466,
     GPCF = 7.48052;
@@ -174,10 +182,16 @@
           delete m.d;
         }
         if (o.depthIn === undefined && o.depth) S.depthIn = Math.round(o.depth * 12);
+        // Saved before example marking: anything still at its starting value counts as an example
+        S.ex = Array.isArray(o.ex) ? o.ex.filter((k) => EX_KEYS.includes(k)) : EX_KEYS.filter((k) => String(S[k]) === String(DEF[k]));
         return;
       }
     } catch (e) {}
+    startOver();
+  }
+  function startOver() {
     S = clone(DEF);
+    S.ex = EX_KEYS.slice();
   }
   function save() {
     try {
@@ -950,16 +964,58 @@
       R("Residual alkalinity", S.den ? `${cv(S.alk)} − ${f(r.alkUse)} + ${f(r.alkCred)}` : `${cv(S.alk)} − ${f(r.alkUse)}`, f(r.alkRes), "mg/L"),
     ].join("");
     S._r = r;
+    markExamples();
     // Clear an old "Fix the inputs first" message once the inputs are complete
     if (!r.need && $("copyMsg").textContent.startsWith("Fix the inputs")) $("copyMsg").textContent = "";
   }
 
+  // ------------------------------------------------------------------
+  // Starting example values
+  // ------------------------------------------------------------------
+  // Names of the example values this design uses. Hidden and greyed-out boxes don't count.
+  function examplesInUse() {
+    return S.ex
+      .map((k) => $(k))
+      .filter((el) => el && !el.disabled && !el.closest("[hidden]"))
+      .map((el) => {
+        const a = el.getAttribute("aria-label");
+        if (a) return a.replace(/, mg\/L$/, "");
+        const lab = document.querySelector(`label[for="${el.id}"]`);
+        return lab && lab.firstChild ? lab.firstChild.textContent.trim() : el.id;
+      });
+  }
+  function markExamples() {
+    for (const k of EX_KEYS) $(k).classList.toggle("ex", S.ex.includes(k));
+    const n = examplesInUse().length;
+    $("exNote").hidden = !n;
+    $("exNoteText").textContent = `${n} ${n === 1 ? "value is" : "values are"} still the starting example, shown in grey italics. Change ${n === 1 ? "it" : "them"} to this job's values, or click the button once you've checked ${n === 1 ? "it" : "them"}.`;
+  }
+  $("exOk").addEventListener("click", () => {
+    const used = new Set(S.ex.filter((k) => !$(k).disabled && !$(k).closest("[hidden]")));
+    S.ex = S.ex.filter((k) => !used.has(k));
+    markExamples();
+    save();
+  });
+  // The first click on Download PDF or Copy Summary names the example values left. A second click goes ahead,
+  // and the PDF or summary lists them.
+  let exWarned = "";
+  function exStop(m) {
+    const names = examplesInUse();
+    if (!names.length || exWarned === names.join("|")) return false;
+    exWarned = names.join("|");
+    m.textContent = `Still the starting example: ${names.join(", ")}. Check ${names.length === 1 ? "it" : "them"}, or click again to go ahead anyway.`;
+    return true;
+  }
+  const exLine = (names) => `This report still uses starting example values. Check these against the job before using it: ${names.join(", ")}.`;
+
   // Plain-text summary for the Copy Summary button
   function summary() {
     const r = S._r,
-      c = S.c;
+      c = S.c,
+      ex = examplesInUse();
     return [
       `SludgeHammer Design Summary`,
+      ...(ex.length ? [exLine(ex)] : []),
       `Project: ${S.p_name || "Untitled project"}`,
       `Date: ${$("p_date").value}`,
       `Application: ${APPS[S.app]}`,
@@ -977,6 +1033,7 @@
       ...r.zones.map((z, i) => `  ${i + 1}. ${z.n}: ${z.off ? "not required" : f(z.v) + " gal" + (z.adj ? `, adjusted from ${f(z.rec)} gal` : "")}`),
       `  Total: ${f(r.volTot)} gal, ${f(r.hrtTot, 1)} h retention`,
       `Sludge: ${f(r.sludgeLb, 2)} lb/day, about ${f(r.sludgeGal * 365)} gal/year at ${c.solids}% solids`,
+      CHECKED_NOTE,
       `Calculated with the SludgeHammer Design Calculator, version ${Calc.VERSION}. For design guidance only.`,
     ].join("\n");
   }
@@ -986,6 +1043,11 @@
   // ------------------------------------------------------------------
   document.addEventListener("input", (e) => {
     const t = e.target;
+    if (S.ex.includes(t.id)) {
+      S.ex = S.ex.filter((k) => k !== t.id);
+      markExamples();
+      save();
+    }
     if (IDS.includes(t.id)) {
       if (t.type === "number" && +t.value < 0) t.value = "0";
       S[t.id] = t.type === "number" ? (t.value === "" ? "" : Math.max(0, +t.value)) : t.value;
@@ -1081,7 +1143,7 @@
   });
   $("resetBtn").addEventListener("click", () => {
     if (!confirm("Reset to the starting example? This clears the project and any ABG models you added.")) return;
-    S = clone(DEF);
+    startOver();
     renderForm();
     update();
     save();
@@ -1092,6 +1154,7 @@
       m.textContent = "Fix the inputs first. " + S._r.need;
       return;
     }
+    if (exStop(m)) return;
     try {
       await navigator.clipboard.writeText(summary());
       m.textContent = "Copied";
@@ -1212,6 +1275,24 @@
     doc.setTextColor(...(r.odd ? OR : [60, 207, 142]));
     doc.text(`${r.odd ? "Check the design notes  |  " : ""}Supplied oxygen ${f(r.o2sup, 1)} lb/day  |  Spare oxygen ${f(r.margin, 1)} lb/day`, M + 12, by + bh - 12);
     let y = by + bh + 8;
+    const ex = examplesInUse();
+    if (ex.length) {
+      const lines = doc.splitTextToSize(PA(exLine(ex)), W - 2 * M - 16);
+      const hh = lines.length * 11 + 10;
+      doc.setDrawColor(...INK);
+      doc.setLineWidth(1);
+      doc.rect(M, y, W - 2 * M, hh);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...INK);
+      doc.text(lines, M + 8, y + 14);
+      y += hh + 8;
+    }
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...SL);
+    doc.text(PA(CHECKED_NOTE), M, y + 6);
+    y += 14;
     const base = {
       theme: "grid",
       styles: { font: "helvetica", fontSize: 8.5, cellPadding: 3.5, textColor: INK, lineColor: RU, lineWidth: 0.5, overflow: "linebreak" },
@@ -1436,6 +1517,7 @@
       m.textContent = "Fix the inputs first. " + S._r.need;
       return;
     }
+    if (exStop(m)) return;
     m.textContent = "Building PDF…";
     try {
       const doc = await buildPdf();
@@ -1455,6 +1537,7 @@
 
   // Start
   $("appVer").textContent = `Version ${Calc.VERSION}, released ${Calc.RELEASE_DATE}.`;
+  $("checkedNote").textContent = CHECKED_NOTE;
   load();
   renderForm();
   update();

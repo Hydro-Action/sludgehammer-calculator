@@ -10,7 +10,23 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag -a v2.3.0 -m "Release 2.3.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v2.4.0 -m "Release 2.4.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 2.4.0 (2026-12-17)
+Minor version. The formulas are the same, so existing designs give the same results.
+
+Both calculators
+- The starting values are marked as examples, in grey italics, until they are changed. A note above the inputs counts them and has a button to mark the rest as checked. Only the fields the design uses are counted.
+- A report, PDF or summary made with example values still in place lists them at the top.
+- The screen and the report say what the results have been checked against so far.
+- Projects saved with an older version mark the values that are still at their starting value.
+
+TDH & Flow Calculator
+- Print report opens the report without printing when example values are left, so the list can be read first.
+- Input boxes are 16 px. An iPhone zoomed the whole page when a smaller box was tapped.
+
+SludgeHammer Design Calculator
+- The first click on Download PDF or Copy Summary names the example values left. A second click goes ahead.
 
 ## 2.3.0 (2026-12-16)
 Minor version. The formulas are the same, so existing designs give the same results.

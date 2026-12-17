@@ -12,8 +12,11 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.3.0';
-  const RELEASE_DATE = '2026-12-16';
+  const VERSION = '2.4.0';
+  const RELEASE_DATE = '2026-12-17';
+  // What the results have been checked against so far (tests/reference-cases.js). Shown on the screen and the
+  // report. Update it when outside cases are added.
+  const CHECKED_NOTE = 'Results checked so far against three hand calculations: friction in a straight pipe run, one LPD orifice, and a sewer main tie-in. Fittings, multi-lateral networks, drip, spray, and outfalls have not been checked against an outside answer yet.';
 
   // ---------------------------------------------------------------- constants
   const G = 32.174;             // ft/s^2
@@ -837,7 +840,7 @@
   }
 
   return {
-    VERSION, RELEASE_DATE, PLAUSIBLE,
+    VERSION, RELEASE_DATE, CHECKED_NOTE, PLAUSIBLE,
     G, FT_PER_PSI, GAL_PER_FT3, ORIF_K, VEL_K, HW_K, NU,
     NOMINALS, PIPE_ID, PIPE_CLASSES, FITTINGS, ORIFICES, SYSTEM_TYPES, PROJECT_TYPES, SEGMENTS,
     num, nomLabel, orificeLabel, pipeId, pipeLabel, velocity, velHead, galPerFt, toFt,

@@ -29,8 +29,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SludgeHammer® Design Calculator</title>
     <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
-    <link rel="stylesheet" href="fonts/fonts.css?v=2.3.0" />
-    <link rel="stylesheet" href="css/sh-site.css?v=2.3.0" />
+    <link rel="stylesheet" href="fonts/fonts.css?v=2.4.0" />
+    <link rel="stylesheet" href="css/sh-site.css?v=2.4.0" />
     <style>
       /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
          Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
@@ -70,6 +70,12 @@
       button.pri:hover { border-color: #111; }
       input, select { font: inherit; font-size: 16px; min-height: 40px; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink); width: 100%; }
       input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+      /* Starting example values, until they are changed or confirmed */
+      input.ex, select.ex { font-style: italic; color: var(--mute); }
+      input.ex { padding-right: 11px; } /* italic digits lean past a right-aligned edge */
+      .exnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border: 1px solid var(--warn); border-radius: 6px; background: var(--panel); padding: 10px 14px; margin: 0 0 16px; }
+      .exnote[hidden] { display: none; }
+      .exnote p { margin: 0; flex: 1 1 320px; font-size: 15px; }
       input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; accent-color: var(--acc); }
       .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; }
       table { border-collapse: collapse; width: 100%; }
@@ -235,6 +241,7 @@
     <section class="band" aria-label="Design inputs">
       <div class="wrap">
         <h2 class="st">Project Inputs</h2>
+        <div class="exnote" id="exNote" hidden><p id="exNoteText"></p><button type="button" id="exOk">These values are right</button></div>
         <div class="ingrid">
           <div class="panel">
             <h2>Application &amp; Design Flow</h2>
@@ -359,6 +366,7 @@
             <div><b id="r_hrt">0</b><span>Total retention time, h</span></div>
           </div>
         </div>
+        <p class="small mute" id="checkedNote" style="margin: 10px 0 0"></p>
 
         <div class="sec2" id="train-sec">
           <h2 class="st">Treatment Train<small>From inlet to discharge</small></h2>
@@ -442,10 +450,10 @@
       </div>
     </footer>
 
-    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.3.0"></script>
-    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.3.0"></script>
-    <script src="js/sh-site.js?v=2.3.0"></script>
-    <script src="js/calc.js?v=2.3.0"></script>
-    <script src="js/design.js?v=2.3.0"></script>
+    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.4.0"></script>
+    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.4.0"></script>
+    <script src="js/sh-site.js?v=2.4.0"></script>
+    <script src="js/calc.js?v=2.4.0"></script>
+    <script src="js/design.js?v=2.4.0"></script>
   </body>
 </html>

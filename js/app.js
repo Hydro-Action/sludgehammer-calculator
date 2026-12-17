@@ -44,6 +44,30 @@
       chart: { selected: [], findQ: '', findH: '', findPct: 0, findCat: '' }
     };
   }
+
+  const getP = (path, obj = S) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  function setP(path, val, obj = S) {
+    const ks = path.split('.'); let o = obj;
+    for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; }
+    o[ks[ks.length - 1]] = val;
+  }
+
+  // ------------------------------------------------------------------ starting example values
+  // A new project opens with working example numbers so it shows a result right away. Each job input stays marked
+  // as an example until it is changed or the user says it's right, and the report lists any that are left.
+  // Design criteria (orifice coefficient, allowed variation, velocities) and optional blanks are not examples.
+  const EX_ROOTS = ['lift', 'transport', 'lpd', 'drip', 'spray', 'gravity', 'other', 'discharge', 'dose'];
+  const NOT_EXAMPLE = /(^|\.)(desc|unit|id|kOther|mode|cd|maxVar|nOverride|latC|flush|flushV|exitK|pMin|drainback|minMult|galPerIn)$/;
+  const SEG_NAME = { discharge: 'Discharge assembly', before: 'Force main', after: 'Zone force main' };
+  function leafPaths(o, path, out) {
+    if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => leafPaths(o[k], path ? path + '.' + k : k, out));
+    else if (!NOT_EXAMPLE.test(path)) out.push(path);
+    return out;
+  }
+  const BASE = defaultState();
+  const EX_PATHS = EX_ROOTS.reduce((out, k) => leafPaths(BASE[k], k, out), []);
+  // Projects saved before example marking: anything still at its starting value counts as an example.
+  const examplesFrom = st => EX_PATHS.filter(p => String(getP(p, st)) === String(getP(p, BASE)));
   function merge(base, over) {
     if (Array.isArray(base)) return Array.isArray(over) ? over : base;
     if (base && typeof base === 'object') {
@@ -65,7 +89,11 @@
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanState(x, path ? path + '.' + k : k)]));
     return v;
   }
-  const withState = st => Object.assign(merge(defaultState(), cleanState(st, '')), { settings: defaultState().settings });
+  function withState(st) {
+    const out = Object.assign(merge(defaultState(), cleanState(st, '')), { settings: defaultState().settings });
+    out.examples = Array.isArray(st.examples) ? st.examples.filter(p => EX_PATHS.includes(p)) : examplesFrom(out);
+    return out;
+  }
   let S = withState(LS.get(KEY_CUR, {}));
   let R = null;
   let dirty = false;
@@ -88,13 +116,6 @@
   const catOf = p => CATS.some(c => c.id === p.category) ? p.category : 'other';
   const catLabel = id => (CATS.find(c => c.id === id) || { label: 'Other / uncategorized' }).label;
   const saveUser = () => LS.set(KEY_PUMPS, USER);
-
-  const getP = (path, obj = S) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-  function setP(path, val, obj = S) {
-    const ks = path.split('.'); let o = obj;
-    for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; }
-    o[ks[ks.length - 1]] = val;
-  }
 
   // ------------------------------------------------------------------ form helpers
   // Ties each label to its field so clicking the label works and screen readers read it.
@@ -332,16 +353,58 @@
 
   function renderParams() {
     if (!R || R.sys !== S.systemType) recompute();
+    $('#page-params').innerHTML = paramsHtml();
+    linkLabels($('#page-params'));
+    $('#addAddon').onclick = () => { S.addons.push({ label: '', val: 0, unit: 'ft' }); changed(true); };
+    $$('[data-rmaddon]').forEach(b => b.onclick = () => { S.addons.splice(+b.dataset.rmaddon, 1); changed(true); });
+    $('#exOk').onclick = () => {
+      const used = new Set(examplesInUse($('#page-params')).paths);
+      S.examples = S.examples.filter(p => !used.has(p));
+      markDirty(); markExamples();
+    };
+    markExamples();
+    renderResults();
+  }
+
+  // The example values this project uses, read from the Parameters page (only the fields it shows count), with the
+  // label each one has there. Without a page, the page is built off screen.
+  function examplesInUse(page) {
+    const out = { paths: [], names: [] };
+    if (!S.examples.length) return out;
+    if (!page) { page = document.createElement('div'); page.innerHTML = paramsHtml(); }
+    const ex = new Set(S.examples);
+    page.querySelectorAll('[data-path]').forEach(f => {
+      const path = f.dataset.path;
+      if (!ex.has(path) || f.disabled || out.paths.includes(path)) return;
+      out.paths.push(path);
+      const seg = /^transport\.(\w+)\.fit\./.exec(path), lab = f.closest('.frow') && f.closest('.frow').querySelector('label');
+      const name = seg ? SEG_NAME[seg[1]] + ' fittings' : lab && lab.firstChild ? lab.firstChild.textContent.trim() : path;
+      if (!out.names.includes(name)) out.names.push(name);
+    });
+    return out;
+  }
+  function markExamples() {
+    const page = $('#page-params'), note = $('#exNote');
+    if (!note) return;
+    const ex = new Set(S.examples);
+    $$('[data-path]', page).forEach(f => f.classList.toggle('ex', ex.has(f.dataset.path) && !f.disabled));
+    const n = examplesInUse(page).paths.length;
+    note.hidden = !n;
+    $('#exNoteText').textContent = `${n} ${n === 1 ? 'value is' : 'values are'} still the starting example, shown in grey italics. Change ${n === 1 ? 'it' : 'them'} to this job's values, or click the button once you've checked ${n === 1 ? 'it' : 'them'}.`;
+  }
+
+  function paramsHtml() {
     const teeHelp = R && R.design && R.design.tee ? `<div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">The tee where the force main joins the ${S.systemType === 'spray' ? 'header' : 'manifold'} is added automatically (K = ${R.design.tee.K}). Do not include it in the fittings above.</div>` : '';
     const valve = S.valve.use;
     const addRows = S.addons.map((a, i) => `<tr><td><div class="inp plain"><input data-path="addons.${i}.label" value="${esc(a.label)}" placeholder="Device (e.g. disc filter)" aria-label="Device name"></div></td>
       <td><div class="inp"><input type="number" step="any" data-path="addons.${i}.val" data-type="num" aria-label="Device loss" value="${esc(a.val)}"><select data-path="addons.${i}.unit" aria-label="Device loss unit" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${a.unit === 'ft' ? 'selected' : ''}>ft</option><option ${a.unit === 'psi' ? 'selected' : ''}>psi</option></select></div></td>
       <td><div class="inp" title="Flow at which this loss was read (blank = design flow)"><input type="number" step="any" data-path="addons.${i}.q" data-type="num" value="${esc(a.q)}" placeholder="Q ref" aria-label="Flow the loss was read at"><span class="unit">gpm</span></div></td>
       <td><button class="linkbtn" data-rmaddon="${i}" title="Remove">✕</button></td></tr>`).join('');
-    $('#page-params').innerHTML = `
+    return `
       <div class="card diagram-card"><details id="diagDetails" ${diagOpen ? 'open' : ''}><summary class="card-h">▸ System diagram<span class="spacer"></span><span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--faint)">updates as you edit</span></summary><div class="card-b diagbox" id="diagBox"></div></details></div>
       <div class="grid-params">
         <div class="col-inputs">
+          <div class="exnote" id="exNote" hidden><p id="exNoteText"></p><button type="button" class="btn small" id="exOk">These values are right</button></div>
           ${card('System', `
             ${fSel('systemType', 'System type', Object.entries(C.SYSTEM_TYPES), { rerender: true, wide: true })}
             ${fNum('lift', 'Static head (elevation lift)', 'ft', { help: `Elevation from the pump-off (low) liquid level to the ${C.staticRef(S)}. If the force main crosses a higher point, use that point.` + (['lpd', 'drip', 'spray'].includes(S.systemType) ? ' Elevation changes within the dispersal area are entered with the laterals and are not included here.' : '') })}`)}
@@ -388,10 +451,6 @@
         <div id="colCalc"></div>
         <div id="colStatic"></div>
       </div>`;
-    linkLabels($('#page-params'));
-    $('#addAddon').onclick = () => { S.addons.push({ label: '', val: 0, unit: 'ft' }); changed(true); };
-    $$('[data-rmaddon]').forEach(b => b.onclick = () => { S.addons.splice(+b.dataset.rmaddon, 1); changed(true); });
-    renderResults();
   }
 
   const rr = (k, v, unit, o = {}) => `<div class="rrow ${o.cls || ''}"><span class="k">${o.flag ? '<span class="flag"></span>' : ''}${k}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ''}</span></div>`;
@@ -584,7 +643,7 @@
       if (s.addonTotal) tdh += rr('Supplemental device losses', fmt(s.addonTotal, 1), 'ft');
       tdh += rr('Total dynamic head', fmt(s.TDH, 1), 'ft', { cls: 'total' });
     });
-    cs.innerHTML = duty + card('TDH summary', tdh) + card('Static heads', st) + card('Pipe volumes', vol) + card('Dosing', dose);
+    cs.innerHTML = duty + `<p class="checked-note">${esc(C.CHECKED_NOTE)}</p>` + card('TDH summary', tdh) + card('Static heads', st) + card('Pipe volumes', vol) + card('Dosing', dose);
   }
 
   // ------------------------------------------------------------------ CHART page
@@ -799,7 +858,7 @@
     if (!R || R.sys !== S.systemType) recompute();
     const data = R.errors.length ? null : chartData();
     $('#page-report').innerHTML = `<div class="report-toolbar"><button class="btn primary" id="rPrint">Print / Save as PDF</button><span class="muted">In the print dialog, choose "Save as PDF" to create a PDF file. The report updates automatically when you change the inputs.</span></div>
-      <div class="paper">${Report.build(S, R, data)}</div>`;
+      <div class="paper">${Report.build(S, R, data, examplesInUse().names)}</div>`;
     $('#rPrint').onclick = () => window.print();
   }
 
@@ -850,6 +909,8 @@
     else if (el.dataset.type === 'num') { const n = parseFloat(el.value); v = Number.isFinite(n) ? n : ''; }
     else v = el.value;
     setP(path, v);
+    const ei = S.examples.indexOf(path);
+    if (ei >= 0) { S.examples.splice(ei, 1); markExamples(); }
     changed(toggle && rer);
   }
   document.querySelector('main').addEventListener('input', onField);
@@ -886,7 +947,7 @@
   }
   function newProject() {
     if (dirty && !confirm('Discard unsaved changes to the current project?')) return;
-    S = defaultState(); dirty = false; findResult = null; LS.set(KEY_CUR, S); $('#saveState').textContent = '';
+    S = withState({}); dirty = false; findResult = null; LS.set(KEY_CUR, S); $('#saveState').textContent = '';
     recompute(); showTab('start');
   }
   $('#fileOpen').addEventListener('change', e => {
@@ -900,7 +961,13 @@
   $('#btnSave').onclick = saveProject;
   // The exported file records the calculator version it was saved with.
   $('#btnExport').onclick = () => { download(fileName(), JSON.stringify(Object.assign({}, S, { calcVersion: C.VERSION }), null, 2)); };
-  $('#btnPrint').onclick = () => { showTab('report'); setTimeout(() => window.print(), 100); };
+  // With example values left, open the report (they're listed at the top) and let the user print from there.
+  $('#btnPrint').onclick = () => {
+    const left = examplesInUse().names.length;
+    showTab('report');
+    if (left) toast('Some starting example values are still in use. They are listed at the top of the report.');
+    else setTimeout(() => window.print(), 100);
+  };
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); } });
   window.addEventListener('beforeprint', () => { if (currentTab !== 'report') renderReport(); });
 
@@ -910,7 +977,7 @@
   }
 
   { const v = document.getElementById('appVer'); if (v) { v.textContent = 'v' + C.VERSION; v.title = 'Released ' + C.RELEASE_DATE; } }
-  window.TDHApp = { getState: () => S, getResult: () => R, defaultState, withState };
+  window.TDHApp = { getState: () => S, getResult: () => R, defaultState, withState, examplesInUse };
   recompute();
   // A link ending in #params, #chart or #report opens that tab.
   { const h = location.hash.slice(1); showTab(['start', 'params', 'chart', 'report'].includes(h) ? h : 'start'); }

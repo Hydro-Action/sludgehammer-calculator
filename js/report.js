@@ -15,7 +15,8 @@
   const kv = rows => tbl(null, rows.map(r => tr([r[0], [r[1], 'n']])), { cls: 'kv' });
   const eq = (expr, where) => `<div class="eq">${expr}${where ? `<div class="w">${where}</div>` : ''}</div>`;
 
-  function build(S, R, chartData) {
+  // examples: names of inputs still at the starting example value. They are listed at the top of the report.
+  function build(S, R, chartData, examples) {
     const out = [];
     const info = S.info || {};
     const sysName = C.SYSTEM_TYPES[S.systemType];
@@ -29,6 +30,7 @@
       <div style="margin-top:8px;font-size:11pt"><b>${esc(info.name || 'Untitled project')}</b>${info.name2 ? '<br>' + esc(info.name2) : ''}</div>
       <div class="small">${[info.client && 'Owner: ' + esc(info.client), info.location && esc(info.location), info.permit && 'Permit/Job: ' + esc(info.permit)].filter(Boolean).join(' · ')}</div></div>
       <div class="meta">${info.company ? `<b>${esc(info.company)}</b><br>` : ''}${info.designer ? 'Designer: ' + esc(info.designer) + '<br>' : ''}Date: ${esc(info.date || '')}<br>Project type: ${esc(C.PROJECT_TYPES[S.projectType] || '')}</div></div>`);
+    if (examples && examples.length) out.push(`<div class="exwarn"><b>This report still uses starting example values.</b> Check these against the job before using it: ${examples.map(esc).join(', ')}.</div>`);
 
     if (R.errors.length) {
       out.push(`<h2>Input errors</h2><ul>${R.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul><p>Correct the input to generate the report.</p>${stamp()}</div>`);
@@ -39,6 +41,7 @@
     // ---------------- 1. summary
     out.push(`<h2>1. Design Summary</h2>`);
     out.push(`<div class="summary"><div><span>Design flow rate</span><b>${f(G.Q, 1)} gpm</b></div><div><span>Total dynamic head</span><b>${f(G.TDH, 1)} ft</b></div><div><span>Total dynamic pressure</span><b>${f(G.TDH / C.FT_PER_PSI, 1)} psi</b></div></div>`);
+    out.push(`<p class="small">${esc(C.CHECKED_NOTE)}</p>`);
     if (two) out.push(`<p>The pump must satisfy both duty points: ${scs.map(s => `<b>${s.label}</b>: ${f(s.Q, 1)} gpm at ${f(s.TDH, 1)} ft`).join('; ')}.</p>`);
     if (root.Diagram) {
       let svg = '';
