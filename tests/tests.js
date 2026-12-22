@@ -763,6 +763,40 @@
     set('depthIn', '60 in'); check(shown().join() === good && $('depthIn').value === '60', 'design entry', '"60 in" is not read as 60');
     set('flow', 1500); set('depthIn', 60);
 
+    // A zone volume of 0 removes the zone and what it was counted on for. Blank puts it back.
+    {
+      const w = 'design zones', n = id => num($(id).textContent), row = k => $('zvs_' + k).textContent, train = () => $('train').textContent;
+      const load = 1500 * 500 * LB, perCfm = 1440 * 0.01694 * (52 / 12 * 0.025) * 0.4;
+      const cfm = (pre) => (load * pre * 1.5 + 50 * LB * 1500 * 4.6) * 1.1 / perCfm; // worked here, not taken from the page
+      const base = shown().join(), vol0 = n('r_vol');
+      const near = (a, b) => Math.abs(a - b) < 0.0501;
+      check(near(n('r_cfm'), cfm(0.75)), w, `airflow with the tank is ${n('r_cfm')}, expected ${cfm(0.75).toFixed(2)}`);
+      set('zv_pri', 0);
+      check(near(n('r_cfm'), cfm(1)), w, `airflow without the septic tank is ${n('r_cfm')}, expected ${cfm(1).toFixed(2)}`);
+      check(row('pri') === 'Removed' && /Removed/.test(train()) && /Primary Settling.*is removed/.test(notesText()), w, 'the removed tank is not shown as removed');
+      const sh = up(Math.max(1500, load / 15 * 1000 * GAL)), gi = num($('zvr_gi').textContent);
+      check(n('r_vol') === gi + sh + 250, w, `total without the septic tank is ${n('r_vol')}, expected ${gi + sh + 250}`);
+      set('zv_pri', ''); check(shown().join() === base, w, 'a blank does not put the tank back');
+      for (const [k, v] of [['clar', 250], ['gi', gi]]) {
+        set('zv_' + k, 0); check(n('r_vol') === vol0 - v && near(n('r_cfm'), cfm(0.75)) && row(k) === 'Removed', w, `removing ${k} gives ${shown().join(', ')}`);
+        set('zv_' + k, '');
+      }
+      tick('den', true); tick('combine', true);
+      const tn = () => num((($('effl').textContent.match(/Predicted ([\d.]+)/) || [])[1]) || 0);
+      check(tn() === 0 && /Met by denitrification/.test($('effl').textContent), w, 'the TN target should be met with the anoxic zone');
+      set('zv_pa', 0);
+      const made = 50 - (500 - 60) * 0.05;
+      check(near(tn(), 10 + made) && /Needs denitrification/.test($('effl').textContent), w, `TN without the anoxic zone is ${tn()}, expected ${10 + made}`);
+      check(near(n('r_cfm'), cfm(1)) && row('pa') === 'Removed' && !/N to new biomass/.test($('calc').textContent), w, `removing the primary/anoxic zone gives ${shown().join(', ')}`);
+      set('zv_pa', ''); tick('combine', false);
+      set('zv_anox', 0);
+      check(near(tn(), 10 + made) && near(n('r_cfm'), cfm(0.75)) && row('anox') === 'Removed' && row('pri') === 'Recommended', w, 'removing only the anoxic zone changed the wrong things');
+      set('zv_anox', ''); tick('combine', true); tick('den', false); tick('nit', true);
+      set('zv_sh', 0); check(shown().every(t => t === '–') && /can't be removed/.test(under('zv_sh')), w, 'the treatment zone can be removed'); set('zv_sh', '');
+      set('zv_clar', -5); check(shown().every(t => t === '–') && /below 0/.test(under('zv_clar')), w, 'a negative volume is accepted'); set('zv_clar', '');
+      check(shown().join() === base, w, 'the design does not come back after the zones are put back');
+    }
+
     set('flow', 2200);
     $('resetBtn').click();
     const undo = $('toast').querySelector('button');

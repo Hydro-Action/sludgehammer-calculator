@@ -10,7 +10,16 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag -a v2.5.0 -m "Release 2.5.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v2.6.0 -m "Release 2.6.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 2.6.0 (2026-12-22)
+Minor version. The formulas are the same, so existing designs give the same results.
+
+SludgeHammer Design Calculator
+- A design volume of 0 under Zone Volumes removes that zone. It used to be ignored, and the recommended volume was used with no message. The page, PDF and summary show the zone as removed, and its volume is left out of the total.
+- Removing the primary tank also takes out its BOD₅ removal, so the treatment zone load and airflow go up. Removing the anoxic zone takes out denitrification, so the predicted total nitrogen goes up.
+- The SludgeHammer Treatment Zone can't be removed, because the ABG units go in it.
+- A 0 saved by an earlier version still uses the recommended volume.
 
 ## 2.5.0 (2026-12-22)
 Minor version. The formulas are the same, so a design with every box filled in gives the same results.
