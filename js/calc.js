@@ -12,8 +12,8 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.4.0';
-  const RELEASE_DATE = '2026-12-17';
+  const VERSION = '2.5.0';
+  const RELEASE_DATE = '2026-12-22';
   // What the results have been checked against so far (tests/reference-cases.js). Shown on the screen and the
   // report. Update it when outside cases are added.
   const CHECKED_NOTE = 'Results checked so far against three hand calculations: friction in a straight pipe run, one LPD orifice, and a sewer main tie-in. Fittings, multi-lateral networks, drip, spray, and outfalls have not been checked against an outside answer yet.';
@@ -81,6 +81,25 @@
 
   // ---------------------------------------------------------------- helpers
   const num = (v, def = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : def; };
+  // Reads a number typed in a box. "1,200" and "1200" both give 1200. A comma has to split thousands,
+  // so "1,5" is refused and not read as 15. Blank gives '' and anything else that isn't a number gives NaN.
+  // The box's own unit can be typed after the number, so "12 ft" is 12 in a ft box and refused in a psi box.
+  const UNIT_NAMES = {
+    ft: ['feet', 'foot', 'ft', "'"], in: ['inches', 'inch', 'in', '"'], gpm: ['gal/min', 'gpm'], gpd: ['gal/day', 'gpd'],
+    gal: ['gallons', 'gallon', 'gal'], 'ft/s': ['ft/s', 'fps'], 'l/min': ['l/min', 'lpm'], h: ['hours', 'hour', 'hrs', 'hr', 'h'],
+    days: ['days', 'day'], '×': ['×', 'x']
+  };
+  function readEntry(text, unit) {
+    let s = String(text == null ? '' : text).trim();
+    if (s === '') return '';
+    if (unit) {
+      const u = String(unit).toLowerCase(), t = s.replace(/([a-z])\.$/i, '$1');
+      const name = (UNIT_NAMES[u] || [u]).find(n => t.toLowerCase().endsWith(n));
+      if (name) s = t.slice(0, -name.length).trim();
+    }
+    if (!/\d/.test(s) || !/^[-+]?(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d*)?(?:e[-+]?\d+)?$/i.test(s)) return NaN;
+    return parseFloat(s.replace(/,/g, ''));
+  }
   function nomLabel(n) { const f = NOMINALS.find(x => x[0] === String(n)); return f ? f[1] : n + '"'; }
   function orificeLabel(d) { const f = ORIFICES.find(x => Math.abs(parseFloat(x[0]) - d) < 1e-6); return f ? f[1] : d + '"'; }
 
@@ -843,7 +862,7 @@
     VERSION, RELEASE_DATE, CHECKED_NOTE, PLAUSIBLE,
     G, FT_PER_PSI, GAL_PER_FT3, ORIF_K, VEL_K, HW_K, NU,
     NOMINALS, PIPE_ID, PIPE_CLASSES, FITTINGS, ORIFICES, SYSTEM_TYPES, PROJECT_TYPES, SEGMENTS,
-    num, nomLabel, orificeLabel, pipeId, pipeLabel, velocity, velHead, galPerFt, toFt,
+    num, readEntry, nomLabel, orificeLabel, pipeId, pipeLabel, velocity, velHead, galPerFt, toFt,
     frictionLoss, orificeQ, makeEmitter, lateralRun, lateralFromInlet, networkSolve,
     compute, interp, operatingPoint, pumpMeets, staticRef, inletHeadAt, fieldPressureCheck
   };

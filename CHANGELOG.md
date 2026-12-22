@@ -10,7 +10,24 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag -a v2.4.0 -m "Release 2.4.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v2.5.0 -m "Release 2.5.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 2.5.0 (2026-12-22)
+Minor version. The formulas are the same, so a design with every box filled in gives the same results.
+
+Both calculators
+- Number boxes accept a comma between thousands, so "1,200" reads as 1200. They also accept the box's own unit, so "12 ft" in a ft box reads as 12. A box that can't be read as a number, like "1,5" or "12 psi" in a ft box, says so once the box is left. These boxes used to go blank.
+- A new input error waits until the box is left, so a half-typed number doesn't flash a message.
+- Undo replaces the OK/Cancel boxes. Removing a recent project, deleting a pump, starting a new project over unsaved changes, and resetting the Design Calculator can be undone from the message that follows.
+
+TDH & Flow Calculator
+- Opening or starting a project over unsaved changes keeps those changes under Recent projects, so they can still be opened after the Undo message is gone. The list holds the last 10.
+- A blank or unreadable point on a pump curve used to be saved as 0. It now stays blank with a message under the box, and the pump isn't used until the point is filled in. Check any pump you added that has a 0 you didn't type.
+
+SludgeHammer Design Calculator
+- A blank box is never counted as 0. Without an input it needs, the page shows no result and the message is under the box as well as in the design notes. A blank diffuser height or oxygen reserve used to lower the required airflow with no warning.
+- After a reset, Bring Back Last Job opens the job that was there before.
+- The screen, PDF and summary say the oxygen demand is based on daily average loads, and that Ten States Standards 92.331 uses the design peak hourly BOD₅.
 
 ## 2.4.0 (2026-12-17)
 Minor version. The formulas are the same, so existing designs give the same results.

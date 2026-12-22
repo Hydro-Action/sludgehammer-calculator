@@ -569,6 +569,107 @@
     check(without.includes(C.CHECKED_NOTE), w, 'the report does not say what the results were checked against');
   }
 
+  // Number boxes accept a comma between thousands. Anything else that isn't a plain number is refused.
+  function runEntry() {
+    const w = 'entry';
+    const cases = [['1,200', 1200], ['1200', 1200], ['1,200.5', 1200.5], ['12,345,678', 12345678], ['.5', 0.5], ['-3', -3], ['  42 ', 42], ['', ''],
+      ['1,5', NaN], ['1200,000', NaN], ['12 ft', NaN], ['abc', NaN], ['1 200', NaN], ['.', NaN], [',', NaN]];
+    for (const [t, want] of cases) {
+      const got = C.readEntry(t);
+      check(Number.isNaN(want) ? Number.isNaN(got) : got === want, w, `"${t}" reads as ${got}, should be ${want}`);
+    }
+    // A box takes its own unit and refuses any other.
+    for (const [t, u, want] of [['12 ft', 'ft', 12], ['12ft.', 'ft', 12], ["4'", 'ft', 4], ['4 in', 'in', 4], ['4"', 'in', 4], ['1,200 GPD', 'gpd', 1200], ['1200 gal/day', 'GPD', 1200],
+      ['30 %', '%', 30], ['5 fps', 'ft/s', 5], ['250 mg/L', 'mg/L', 250], ['12 psi', 'ft', NaN], ['12 ft', 'psi', NaN], ['12 gal/in', 'in', NaN], ['12 gal/in', 'gal/in', 12], ['5 gph', 'h', NaN],
+      ['12 min', 'in', NaN], ['ft', 'ft', NaN], ['1,5 ft', 'ft', NaN], ['12 ft', '', NaN], ['', 'ft', '']]) {
+      const got = C.readEntry(t, u);
+      check(Number.isNaN(want) ? Number.isNaN(got) : got === want, w, `"${t}" in a ${u || 'plain'} box reads as ${got}, should be ${want}`);
+    }
+    // The pump calculator stores what a box reads as.
+    const S = root.TDHApp.getState(), keep = clone(S), page = document.getElementById('page-params');
+    if (page) {
+      const box = document.createElement('input');
+      box.dataset.path = 'lift'; box.dataset.type = 'num'; page.appendChild(box);
+      const put = v => { box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); };
+      put('1,200'); check(S.lift === 1200, w, `"1,200" in static head stored ${S.lift}`);
+      put('1,5'); check(S.lift === '', w, `"1,5" in static head stored ${S.lift}, should be blank`);
+      box.dispatchEvent(new Event('focusout', { bubbles: true }));
+      box.remove();
+    }
+    Object.keys(S).forEach(k => delete S[k]); Object.assign(S, keep);
+    localStorage.setItem('tdhcalc.current', JSON.stringify(keep));
+  }
+
+  // Runs a check that saves things, then puts this browser's saved projects and pumps back.
+  function withSaved(fn) {
+    const all = () => Object.keys(localStorage).filter(k => k.startsWith('tdhcalc.'));
+    const before = all().map(k => [k, localStorage.getItem(k)]);
+    try { fn(); } finally {
+      all().forEach(k => localStorage.removeItem(k));
+      before.forEach(([k, v]) => localStorage.setItem(k, v));
+    }
+  }
+
+  // Unsaved work has to survive starting or opening another project, even after the Undo message is gone.
+  function runUnsaved() {
+    const w = 'unsaved work', byId = id => document.getElementById(id), app = root.TDHApp;
+    if (!byId('btnNew')) return;
+    withSaved(() => {
+      localStorage.removeItem('tdhcalc.aside'); localStorage.removeItem('tdhcalc.projects');
+      const main = document.querySelector('main');
+      const name = v => { const b = document.createElement('input'); b.dataset.path = 'info.name'; main.appendChild(b); b.value = v; b.dispatchEvent(new Event('input', { bubbles: true })); b.remove(); };
+      const aside = () => JSON.parse(localStorage.getItem('tdhcalc.aside') || '[]');
+      name('Job A');
+      byId('btnNew').click();
+      check(app.getState().info.name !== 'Job A' && aside().length === 1 && aside()[0].state.info.name === 'Job A', w, 'a new project did not keep the unsaved one');
+      byId('btnNew').click();
+      check(aside().length === 1, w, 'an untouched project was kept as unsaved work');
+      const link = document.querySelector('#page-start [data-aside]');
+      check(!!link && /Job A \(unsaved changes\)/.test(link.textContent), w, 'the unsaved work is not listed under Recent projects');
+      if (link) link.click();
+      check(app.getState().info.name === 'Job A' && aside().length === 0 && localStorage.getItem('tdhcalc.unsaved') === 'true', w, 'the unsaved work did not open again as unsaved');
+      byId('btnNew').click();
+      const undo = byId('toast').querySelector('button');
+      if (undo) undo.click();
+      check(app.getState().info.name === 'Job A' && aside().length === 0, w, 'Undo after New did not bring the project back');
+      byId('btnSave').click();
+      name('Job B');
+      byId('btnNew').click();
+      const open = document.querySelector('#page-start [data-open]');
+      check(!!open && open.textContent === 'Job A', w, 'the saved project was changed by unsaved work');
+      if (open) open.click();
+      check(app.getState().info.name === 'Job A' && aside().length === 1 && aside()[0].state.info.name === 'Job B', w, 'the saved copy and the unsaved copy got mixed up');
+      for (let i = 0; i < 14; i++) { name('Job ' + i); byId('btnNew').click(); }
+      check(aside().length === 10 && aside()[0].state.info.name === 'Job 13', w, `${aside().length} unsaved copies are kept, should be the last 10`);
+      byId('btnNew').click();
+    });
+  }
+
+  // A blank or unreadable point on a pump curve is never read as zero.
+  function runCurveGap() {
+    const w = 'pump curve point', byId = id => document.getElementById(id), chart = document.getElementById('page-chart');
+    if (!chart || !document.querySelector('.tabs')) return;
+    withSaved(() => {
+      root.TDHApp.openPumpDialog();
+      byId('pAdd').click();
+      const point = () => document.querySelector('[data-pt="1"][data-f="H"]');
+      const saved = () => JSON.parse(localStorage.getItem('tdhcalc.pumps')).pop();
+      const put = v => { point().value = v; point().oninput(); point().onchange(); };
+      const msg = () => point().closest('td').querySelector('.field-err');
+      const used = () => { const s = root.TDHApp.getState(); s.chart.selected = [saved().id]; return root.TDHApp.chartData().pumps[0]; };
+      put('1,5');
+      check(saved().pts[1].H === '' && !!msg(), w, `"1,5" stored ${JSON.stringify(saved().pts[1])}${msg() ? '' : ' with no message'}`);
+      check(used().gap && used().pts.length === 0 && !used().op, w, 'a curve with a blank point is still used');
+      put('');
+      check(saved().pts[1].H === '' && !!msg(), w, 'a blank point was stored as a number or has no message');
+      put('65 ft');
+      check(saved().pts[1].H === 65 && point().value === '65' && !msg() && !used().gap, w, `"65 ft" stored ${JSON.stringify(saved().pts[1])}`);
+      byId('pDel').click();
+      root.TDHApp.getState().chart.selected = [];
+      byId('pumpDialog').close();
+    });
+  }
+
   // Opening a project file must not let it put HTML on the page.
   function runFileSafety() {
     const bad = '140<img src=x onerror=alert(1)>';
@@ -588,7 +689,10 @@
   // with the formulas below, which are written here and not taken from js/design.js.
   function runDesign(win) {
     const d = win.document, $ = id => d.getElementById(id);
-    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new win.Event('input', { bubbles: true })); };
+    // Types a value and leaves the box, the way a person would. type() leaves it out of the box's focus.
+    const type = (id, v) => { $(id).value = v; $(id).dispatchEvent(new win.Event('input', { bubbles: true })); };
+    const leave = id => $(id).dispatchEvent(new win.Event('focusout', { bubbles: true }));
+    const set = (id, v) => { type(id, v); leave(id); };
     const tick = (id, on) => { if ($(id).checked !== on && !$(id).disabled) $(id).click(); };
     const num = t => parseFloat(String(t).replace(/,/g, ''));
     const LB = 8.34e-6, GAL = 7.48052, up = v => Math.ceil(v / 10 - 1e-9) * 10;
@@ -613,6 +717,66 @@
     check(exCount() === 0 && $('exNote').hidden, 'design examples', '"These values are right" leaves values marked');
     check($('checkedNote').textContent.includes('not been checked against an outside design'), 'design examples', 'the page does not say what the results were checked against');
     $('copyMsg').textContent = '';
+
+    // Commas, unreadable entries, notes held while typing, the oxygen basis line, and Undo on reset.
+    reset();
+    const cfmOf = () => $('r_cfm').textContent;
+    const plainCfm = cfmOf();
+    set('flow', '1,500');
+    check(cfmOf() === plainCfm, 'design entry', `"1,500" gives ${cfmOf()} CFM where 1500 gives ${plainCfm}`);
+    set('flow', '1,5');
+    check(/Design flow isn't a number/.test(notesText()) && $('flow').hasAttribute('aria-invalid'), 'design entry', `"1,5" is not flagged: ${notesText()}`);
+    set('flow', 1500);
+    check(!$('flow').hasAttribute('aria-invalid') && !/isn't a number/.test(notesText()), 'design entry', 'the flag stays after a good entry');
+    type('flow', '');
+    check(!/Enter a design flow/.test(notesText()), 'design entry', 'a note shows while the box is still being typed in');
+    leave('flow');
+    check(/Enter a design flow/.test(notesText()), 'design entry', 'the note does not show after leaving the box');
+    set('flow', 1500);
+    check(/daily average BOD₅ and TKN loads/.test($('basisNote').textContent) && /92\.331/.test($('basisNote').textContent), 'design entry', 'the page does not say oxygen is based on daily loads');
+    // A blank never counts as zero. There's no result, and the message is under the box.
+    const shown = () => ['r_n', 'r_cfm', 'r_lpm', 'r_vol', 'r_hrt', 'ztot'].map(id => $(id).textContent);
+    const under = id => { const h = $(id).closest('.fld, td, .ci'), m = h && h.querySelector('.boxmsg'); return m ? m.textContent : ''; };
+    const good = shown().join();
+    for (const [id, bads, msg] of [['flow', ['', '0', '1,5', '1500 psi'], /design flow/i], ['bod_in', [''], /influent BOD/], ['res', [''], /reserve/], ['depthIn', ['', '5'], /[Tt]ank depth/],
+      ['gi_hours', ['', '30'], /hours of operation/], ['m_cl0', [''], /diffuser height/], ['m_q0', [''], /airflow/], ['m_v0', [''], /gallons per unit/], ['m_di0', [''], /minimum tank depth/],
+      ['c_ststr', [''], /Septic tank BOD/], ['c_gifrac', ['', '0'], /Pump-out/], ['c_hrt', [''], /minimum retention"/]]) {
+      const was = $(id).value;
+      for (const v of bads) {
+        type(id, v);
+        check(shown().every(t => t === '–') && !/Spare/.test($('sbar').textContent), 'design blank', `${id} = "${v}" shows ${shown().join(', ')} while typing`);
+        check(under(id) === '', 'design blank', `${id} = "${v}" shows a message while typing`);
+        leave(id);
+        check(shown().every(t => t === '–') && $('r_status').textContent === 'Check inputs', 'design blank', `${id} = "${v}" shows ${shown().join(', ')}`);
+        check(msg.test(under(id)) && $(id).hasAttribute('aria-invalid'), 'design blank', `${id} = "${v}" has "${under(id)}" under the box`);
+        check(!/\d/.test($('train').textContent + $('effl').textContent + $('calc').textContent), 'design blank', `${id} = "${v}" still shows detail numbers`);
+        set(id, was);
+        check(shown().join() === good && under(id) === '' && !$(id).hasAttribute('aria-invalid'), 'design blank', `${id} does not come back after "${v}"`);
+      }
+    }
+    set('res', 0); check(shown().every(t => t !== '–'), 'design blank', 'a typed 0 reserve gives no result'); set('res', 10);
+    $('fm_est').click(); set('est_n', '');
+    check(shown().every(t => t === '–') && /number of/.test(under('est_n')), 'design blank', `a blank unit count shows ${shown().join(', ')} and "${under('est_n')}"`);
+    set('est_n', 40); $('fm_known').click(); set('flow', 1500);
+    // A box takes its own unit
+    set('flow', '1,500 gpd'); check(shown().join() === good && $('flow').value === '1500', 'design entry', `"1,500 gpd" leaves "${$('flow').value}"`);
+    set('depthIn', '60 in'); check(shown().join() === good && $('depthIn').value === '60', 'design entry', '"60 in" is not read as 60');
+    set('flow', 1500); set('depthIn', 60);
+
+    set('flow', 2200);
+    $('resetBtn').click();
+    const undo = $('toast').querySelector('button');
+    check(!$('toast').hidden && undo && +$('flow').value === 1500, 'design undo', 'reset does not show Undo or did not reset');
+    if (undo) undo.click();
+    check(+$('flow').value === 2200, 'design undo', `Undo after reset gives flow ${$('flow').value}`);
+    // The job from before a reset can still be brought back after the message is gone
+    $('resetBtn').click(); $('toast').hidden = true;
+    check(!$('backBtn').hidden, 'design undo', 'no way to bring the last job back after a reset');
+    set('flow', 1800);
+    $('backBtn').click(); check(+$('flow').value === 2200, 'design undo', `the last job came back with flow ${$('flow').value}`);
+    $('backBtn').click(); check(+$('flow').value === 1800, 'design undo', 'the job that was swapped out was lost');
+    $('backBtn').click();
+    $('exOk').click();
 
     const jobs = [];
     for (const flow of [300, 1500, 9000]) for (const bod of [200, 500, 1200]) for (const depth of [45, 60, 96])
@@ -689,7 +853,7 @@
   function run(win) {
     const t0 = performance.now();
     checks = 0; runs = 0; fails.length = 0; notes.length = 0;
-    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runExamples(); runFileSafety();
+    runHandCalcs(); runMatrix(); runInvalid(); runTrends(); runPumps(); runPlausibility(); runReference(); runRelease(); runBrand(); runExamples(); runEntry(); runUnsaved(); runCurveGap(); runFileSafety();
     if (win) runDesign(win); else note('design', 'design.html was not loaded, so the Design Calculator was not checked');
     return { scenarios: runs, checks, fails: fails.slice(), notes: notes.slice(), refs: refs.slice(), version: C.VERSION, ms: Math.round(performance.now() - t0) };
   }

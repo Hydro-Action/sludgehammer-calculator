@@ -91,7 +91,7 @@ To publish a change (a new pump, a fix):
    ```
    git add -A
    git commit -m "Describe the change"
-   git tag -a v2.4.0 -m "Release 2.4.0"
+   git tag -a v2.5.0 -m "Release 2.5.0"
    git push origin main --follow-tags
    git push sludgehammer main --follow-tags
    ```

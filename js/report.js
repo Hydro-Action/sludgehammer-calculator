@@ -57,7 +57,7 @@
       out.push(tbl([['Selected pump'], ['Operating point (curve intersection)'], ...scs.map(s => [`Head available at ${f(s.Q, 1)} gpm`, 'n']),
         ...(mainTie ? [[`Shutoff head (req. &gt; ${f(R.minShutoff, 1)} ft)`, 'n']] : []), ...(R.curveMin ? [['At min. main pressure']] : []),
         ...(fieldChk && fmax > 0 ? [[`Manifold inlet pressure at operating point (max ${f(fmax, 0)} psi)`, 'n']] : [])],
-        pumps.map(p => tr([esc(p.name), p.op ? `${f(p.op.Q, 1)} gpm @ ${f(p.op.H, 1)} ft` : 'No intersection', ...scs.map(s => { const h = C.pumpMeets(p.pts, s.Q, s.TDH); return [h !== null ? `${f(h, 1)} ft ✓` : 'Does not meet', 'n']; }),
+        pumps.map(p => tr([esc(p.name), p.op ? `${f(p.op.Q, 1)} gpm @ ${f(p.op.H, 1)} ft` : p.gap ? 'Curve has a blank point' : 'No intersection', ...scs.map(s => { const h = C.pumpMeets(p.pts, s.Q, s.TDH); return [h !== null ? `${f(h, 1)} ft ✓` : p.gap ? '—' : 'Does not meet', 'n']; }),
           ...(mainTie ? [[(() => { const h = shut(p.pts); return h !== null ? `${f(h, 1)} ft ${h > R.minShutoff ? '✓' : '✗ deadheads'}` : '—'; })(), 'n']] : []),
           ...(R.curveMin ? [p.op2 ? `${f(p.op2.Q, 1)} gpm @ ${f(p.op2.H, 1)} ft` : 'Beyond end of pump curve (runout)'] : []),
           ...(fieldChk && fmax > 0 ? [[(() => { const fp = C.fieldPressureCheck(S, R, p.op); return fp ? `${f(fp.psi, 1)} psi ${fp.over ? '✗ over maximum' : '✓'}` : '—'; })(), 'n']] : [])]))));

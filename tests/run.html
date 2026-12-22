@@ -41,9 +41,10 @@
   <iframe id="design" title="Design Calculator under test" hidden></iframe>
   <script>
   // The Design Calculator is tested in a frame. Its saved inputs are put back afterward.
-  const KEY = 'shcalc1', kept = localStorage.getItem(KEY), frame = document.getElementById('design');
-  const restore = () => { if (kept === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); };
-  localStorage.removeItem(KEY);
+  const KEY = 'shcalc1', LAST = 'shcalc1.last', kept = localStorage.getItem(KEY), keptLast = localStorage.getItem(LAST), frame = document.getElementById('design');
+  const restore = () => { if (kept === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept);
+    if (keptLast === null) localStorage.removeItem(LAST); else localStorage.setItem(LAST, keptLast); };
+  localStorage.removeItem(KEY); localStorage.removeItem(LAST);
   frame.onload = () => {
     let r;
     try { r = TDHTests.run(frame.contentWindow); }

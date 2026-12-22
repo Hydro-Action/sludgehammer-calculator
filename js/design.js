@@ -134,6 +134,15 @@
   ];
   // What the results have been checked against so far. Update it when an outside design is added to the tests.
   const CHECKED_NOTE = "These results have not been checked against an outside design yet.";
+  // Oxygen is on daily loads by decision. Ten States Standards (2014) 92.331 uses design peak hourly BOD₅.
+  const BASIS_NOTE =
+    "Oxygen demand is based on daily average BOD₅ and TKN loads. Ten States Standards section 92.331 uses the design peak hourly BOD₅, so check which basis the reviewing agency wants.";
+  // Reads a typed number box. Blank or unreadable gives "".
+  const readBox = (el) => Calc.readEntry(el.value, el.dataset.unit);
+  const entry = (t) => {
+    const n = readBox(t);
+    return Number.isFinite(n) ? n : "";
+  };
   const K = 8.34e-6,
     LPCF = 28.3168466,
     GPCF = 7.48052;
@@ -143,15 +152,19 @@
   const f = (v, d = 0) =>
     isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
   let S;
+  // While a box is being typed in, new design notes wait until it's left, so a half-typed number
+  // doesn't flash a message. Notes that clear go away right away.
+  let typing = false;
+  let shownNotes = [];
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // ------------------------------------------------------------------
   // Saved inputs
   // Inputs are kept in the browser (localStorage) between visits.
   // Older saved data is migrated to the current design basis.
   // ------------------------------------------------------------------
-  function load() {
+  function load(text) {
     try {
-      const t = localStorage.getItem("shcalc1");
+      const t = text || localStorage.getItem("shcalc1");
       if (t) {
         const o = JSON.parse(t);
         S = Object.assign(clone(DEF), o);
@@ -197,6 +210,38 @@
     try {
       localStorage.setItem("shcalc1", JSON.stringify(S));
     } catch (e) {}
+  }
+
+  // The job that was open before Reset, kept until the next reset so it can be brought back at any time
+  const LAST_KEY = "shcalc1.last";
+  let lastJob = null;
+  function setLastJob(text) {
+    lastJob = text;
+    try {
+      if (text) localStorage.setItem(LAST_KEY, text);
+      else localStorage.removeItem(LAST_KEY);
+    } catch (e) {}
+    $("backBtn").hidden = !text;
+  }
+  // True when nothing differs from the starting example. Values worked out by the page don't count.
+  function isStart() {
+    const key = (o) =>
+      JSON.stringify(
+        Object.keys(DEF)
+          .concat("ex", "p_name")
+          .filter((k) => !["depth", "sub", "alpha", "p_date"].includes(k))
+          .map((k) => o[k] ?? ""),
+      );
+    return key(S) === key(Object.assign(clone(DEF), { ex: EX_KEYS }));
+  }
+  // Swaps the open job with the one from before Reset, so neither is lost
+  function bringBack() {
+    const now = isStart() ? null : JSON.stringify(S);
+    load(lastJob);
+    setLastJob(now);
+    renderForm();
+    update();
+    save();
   }
 
   // ------------------------------------------------------------------
@@ -245,7 +290,7 @@
         .join("");
     $("consts").innerHTML = CDEF.map(
       ([k, l, u, s]) =>
-        `<label class="ci" for="c_${k}"><span>${l}<small>${u} · ${s}</small></span><input type="number" step="any" id="c_${k}" data-c="${k}" value="${S.c[k]}"></label>`,
+        `<label class="ci" for="c_${k}"><span>${l}<small>${u} · ${s}</small></span><input type="text" inputmode="decimal" id="c_${k}" data-c="${k}" data-unit="${u.split(" ")[0]}" value="${S.c[k]}"></label>`,
     ).join("");
   }
   function renderModels() {
@@ -255,7 +300,7 @@
     $("models").innerHTML = S.models
       .map(
         (m, i) =>
-          `<tr><td><input id="m_n${i}" data-m="${i}" data-k="n" value="${esc(m.n)}" aria-label="Model name"></td><td><input id="m_s${i}" data-m="${i}" data-k="s" value="${esc(m.s)}" aria-label="Air source"></td><td><input id="m_q${i}" type="number" min="0" data-m="${i}" data-k="q" value="${m.q}" aria-label="Airflow L/min"></td><td><input id="m_v${i}" type="number" min="0" data-m="${i}" data-k="v" value="${m.v}" aria-label="Treatment zone gallons per unit at reference depth"></td><td><input id="m_di${i}" type="number" min="0" step="1" data-m="${i}" data-k="di" value="${m.di}" aria-label="Minimum tank depth in"></td><td><input id="m_cl${i}" type="number" min="0" step="1" data-m="${i}" data-k="cl" value="${m.cl}" aria-label="Diffuser height off floor in"></td><td>${S.models.length > 1 ? `<button type="button" data-del="${i}" aria-label="Remove model">Remove</button>` : ""}</td></tr>`,
+          `<tr><td><input id="m_n${i}" data-m="${i}" data-k="n" value="${esc(m.n)}" aria-label="Model name"></td><td><input id="m_s${i}" data-m="${i}" data-k="s" value="${esc(m.s)}" aria-label="Air source"></td><td><input id="m_q${i}" type="text" inputmode="decimal" data-m="${i}" data-k="q" data-unit="L/min" value="${m.q}" aria-label="Airflow L/min"></td><td><input id="m_v${i}" type="text" inputmode="decimal" data-m="${i}" data-k="v" data-unit="gal" value="${m.v}" aria-label="Treatment zone gallons per unit at reference depth"></td><td><input id="m_di${i}" type="text" inputmode="decimal" data-m="${i}" data-k="di" data-unit="in" value="${m.di}" aria-label="Minimum tank depth in"></td><td><input id="m_cl${i}" type="text" inputmode="decimal" data-m="${i}" data-k="cl" data-unit="in" value="${m.cl}" aria-label="Diffuser height off floor in"></td><td>${S.models.length > 1 ? `<button type="button" data-del="${i}" aria-label="Remove model">Remove</button>` : ""}</td></tr>`,
       )
       .join("");
   }
@@ -541,10 +586,11 @@
       const m = S.models[S.model] || S.models[0];
       S.depth = (+S.depthIn || 0) / 12;
       S.sub = Math.max(0, (+S.depthIn || 0) - (+m.cl || 0));
-      $("subcalc").textContent = `Diffuser submersion is ${f(+S.depthIn)} in depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in`;
+      const known = S.depthIn !== "" && m.cl !== "";
+      $("subcalc").textContent = !known ? "" : `Diffuser submersion is ${f(+S.depthIn)} in depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in`;
     }
     if (S.fmode === "est") {
-      S.flow = Math.round((+S.est_n || 0) * (+S.est_gpd || 0));
+      S.flow = +S.est_n > 0 && +S.est_gpd > 0 ? Math.round(S.est_n * S.est_gpd) : "";
       $("flow").value = S.flow;
     }
     if (S.src === "typ") {
@@ -570,7 +616,7 @@
             : "Bedrooms"
           : plural(u).replace(/^./, (x) => x.toUpperCase());
     $("est_gl").textContent = `GPD per ${u}`;
-    $("estcalc").textContent = `${f(+S.est_n)} ${plural(u)} × ${f(+S.est_gpd)} GPD = ${f(S.flow)} GPD`;
+    $("estcalc").textContent = S.flow === "" ? "" : `${f(+S.est_n)} ${plural(u)} × ${f(+S.est_gpd)} GPD = ${f(S.flow)} GPD`;
     for (const p of ["bod", "tss", "fog"]) $(p + "_in").disabled = S.src === "typ";
     $("alk").disabled = S.src === "typ";
     $("infnote").textContent =
@@ -589,45 +635,74 @@
     const r = calc(),
       c = S.c;
     const w = [];
-    // need() is for inputs the design can't do without. It also stops the PDF and the summary.
+    // need() is for inputs the design can't do without. There are no results until they're filled in, and
+    // the PDF and the summary stop too. id is the box the message goes under, and each box gets one message.
     let bad = false;
-    const need = (t) => {
+    const near = [];
+    const need = (t, id) => {
+      if (id && near.some((x) => x.id === id)) return;
       if (!bad) r.need = t;
       bad = true;
       w.push(t);
+      if (id) near.push({ id, t, bad: true });
     };
+    const isBlank = (v) => String(v ?? "").trim() === "";
+    for (const el of document.querySelectorAll('input[inputmode="decimal"]')) {
+      const unread = el.value.trim() !== "" && !Number.isFinite(readBox(el));
+      const show = unread && !el.disabled && !el.closest("[hidden]") && !(typing && el === document.activeElement);
+      if (show) need(`${fieldName(el)} isn't a number. Type it${el.dataset.unit ? " in " + el.dataset.unit : ""}, like 1200 or 1,200.`, el.id);
+    }
     if (!(+S.flow > 0)) {
-      need("Enter a design flow.");
+      if (S.fmode !== "est") need("Enter a design flow.", "flow");
+      else if (!(+S.est_n > 0)) need(`Enter the number of ${plural(estUnit())}.`, "est_n");
+      else need(`Enter the GPD per ${estUnit()}.`, "est_gpd");
     }
     // A blank strength would be counted as zero and lower the airflow
-    const blank = (k) => String(S[k] ?? "").trim() === "";
+    const blank = (k) => isBlank(S[k]);
     if (!(+S.bod_in > 0)) {
-      need("Enter the influent BOD₅.");
+      need("Enter the influent BOD₅.", "bod_in");
     }
     if (r.nitOn && blank("tkn_in")) {
-      need("Enter the influent TKN, or turn off nitrification.");
+      need("Enter the influent TKN, or turn off nitrification.", "tkn_in");
     }
     if (S.fogon && blank("fog_in")) {
-      need("Enter the influent FOG, or turn off the grease interceptor.");
-    }
-    if (!(r.sote > 0)) {
-      need("Tank depth must be greater than the diffuser height.");
-    }
-    if (+S.depthIn > 0 && +r.m.di > 0 && +S.depthIn < +r.m.di) {
-      need(`Tank depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`);
+      need("Enter the influent FOG, or turn off the grease interceptor.", "fog_in");
     }
     if (!(+S.depthIn > 0)) {
-      need("Enter the tank depth.");
+      need("Enter the tank depth.", "depthIn");
+    }
+    if (blank("res")) {
+      need("Enter the oxygen design reserve, or 0 for none.", "res");
+    }
+    const mi = S.models.indexOf(r.m);
+    if (isBlank(r.m.cl)) {
+      need(`Enter the diffuser height for the ${r.m.n} under ABG Models.`, "m_cl" + mi);
+    } else if (!(r.sote > 0)) {
+      need("Tank depth must be greater than the diffuser height.", "depthIn");
+    }
+    if (isBlank(r.m.di)) {
+      need(`Enter the minimum tank depth for the ${r.m.n} under ABG Models.`, "m_di" + mi);
+    }
+    if (+S.depthIn > 0 && +r.m.di > 0 && +S.depthIn < +r.m.di) {
+      need(`Tank depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`, "depthIn");
     }
     if (!(+r.m.q > 0)) {
-      need(`Enter an airflow for the ${r.m.n} under ABG Models.`);
+      need(`Enter an airflow for the ${r.m.n} under ABG Models.`, "m_q" + mi);
     }
-    if (!(+r.m.v > 0)) w.push(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
+    if (isBlank(r.m.v)) {
+      need(`Enter the treatment zone gallons per unit for the ${r.m.n} under ABG Models.`, "m_v" + mi);
+    } else if (!(+r.m.v > 0)) w.push(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
     if (S.fogon && r.giNeed && r.giHrsBad) {
-      need("Enter grease interceptor hours of operation (1–24). Using 24 h for now.");
+      need("Enter grease interceptor hours of operation (1–24).", "gi_hours");
     }
     if (S.fogon && r.giNeed && r.giPumpBad) {
-      need("Enter a grease interceptor pump-out interval. Using 90 days for now.");
+      need("Enter a grease interceptor pump-out interval.", "gi_pump");
+    }
+    for (const [k, l] of CDEF) {
+      if ((k === "hanox" || k === "dnr") && !S.den) continue;
+      if ((k === "fogpre" || k === "gimin" || k === "gifrac") && !S.fogon) continue;
+      // Zero can't be divided by, so these two need a real value
+      if (isBlank(c[k]) || ((k === "dnr" || k === "gifrac") && !(+c[k] > 0))) need(`Enter a value for "${l}" under Design Settings.`, "c_" + k);
     }
     {
       const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
@@ -639,39 +714,52 @@
     if (S.den && r.denFeasible && r.nDen <= 0 && r.nitOn) w.push("TN target is met without denitrification. Anoxic zone not needed.");
     // Entries outside the usual range. The design still runs, and the status asks for a check.
     let odd = false;
+    const oddNote = (t, id) => {
+      odd = true;
+      w.push(t);
+      if (!near.some((x) => x.id === id)) near.push({ id, t });
+    };
     for (const [k, l, u, lo, hi] of USUAL) {
       const v = +S[k];
       if (!(v > 0) || (v >= lo && v <= hi)) continue;
       if ((k.startsWith("tkn") && !r.nitOn) || ((k.startsWith("fog") || k === "gi_pump") && !S.fogon)) continue;
-      odd = true;
-      w.push(`Check the ${l}. ${f(v)} ${u} is ${v > hi ? `above the usual ${f(hi)}` : `below the usual ${f(lo)}`}.`);
+      oddNote(`Check the ${l}. ${f(v)} ${u} is ${v > hi ? `above the usual ${f(hi)}` : `below the usual ${f(lo)}`}.`, k);
     }
     for (const [p, l] of [["bod", "BOD₅"], ["tss", "TSS"], ["fog", "FOG"], ["tkn", "TKN"]]) {
       if ((p === "fog" && !S.fogon) || (p === "tkn" && !r.nitOn)) continue;
       if (+S[p + "_in"] > 0 && +S[p + "_out"] > +S[p + "_in"]) {
-        odd = true;
-        w.push(`Check the ${l} target. It is higher than the influent.`);
+        oddNote(`Check the ${l} target. It is higher than the influent.`, p + "_out");
       }
     }
     r.odd = odd;
     if (r.sote > 0.5) w.push("SOTE above 50% is outside the tested range.");
-    $("r_n").textContent = isFinite(r.n) ? r.n : "–";
-    $("r_nlabel").textContent = `${r.m.n} ABG unit${r.n === 1 ? "" : "s"}`;
-    $("r_nsub").textContent = isFinite(r.n) ? `${f(r.lpmProv / LPCF, 1)} CFM total from ${r.n} units, set by ${r.nGov}.` : "";
-    $("r_lpm").textContent = f(r.lpmProv / LPCF, 1);
-    $("r_cfm").textContent = f(r.cfm, 1);
-    $("r_vol").textContent = f(r.volTot);
-    $("r_hrt").textContent = f(r.hrtTot, 1);
+    // Without an input it needs, the page shows no results. While that box is still being typed in, the
+    // detail below is only dimmed, so the page doesn't jump.
+    const inputNotes = w.length;
+    const st = $("r_status");
+    const held = typing && bad && st.dataset.s !== "warn";
+    const g = (v, d) => (bad ? "–" : f(v, d));
+    for (const id of ["train", "calcbox", "effl"]) $(id).classList.toggle("held", held);
+    const NO_RESULT = "No result until the inputs are fixed. See the design notes.";
+    $("r_n").textContent = !bad && isFinite(r.n) ? r.n : "–";
+    $("r_nlabel").textContent = `${r.m.n} ABG unit${r.n === 1 && !bad ? "" : "s"}`;
+    $("r_nsub").textContent = !bad && isFinite(r.n) ? `${f(r.lpmProv / LPCF, 1)} CFM total from ${r.n} units, set by ${r.nGov}.` : "";
+    $("r_lpm").textContent = g(r.lpmProv / LPCF, 1);
+    $("r_cfm").textContent = g(r.cfm, 1);
+    $("r_vol").textContent = g(r.volTot);
+    $("r_hrt").textContent = g(r.hrtTot, 1);
     $("gibox").hidden = !S.fogon;
     for (const id of ["row_tkn", "row_tn"]) $(id).classList.toggle("dim", !r.nitOn);
     for (const id of ["tkn_in", "tkn_out", "tn_out"]) $(id).disabled = !r.nitOn || (id === "tkn_in" && S.src === "typ");
 
-    $("tn_in_show").textContent = f(+S.tkn_in);
-    const st = $("r_status");
-    if (bad) {
+    $("tn_in_show").textContent = blank("tkn_in") ? "–" : f(+S.tkn_in);
+    if (held) {
+      st.textContent = "–";
+      st.dataset.s = "";
+    } else if (bad) {
       st.textContent = "Check inputs";
       st.dataset.s = "warn";
-    } else if (odd) {
+    } else if (odd && !(typing && st.dataset.s !== "warn")) {
       st.textContent = "Check the design notes";
       st.dataset.s = "warn";
     } else {
@@ -685,28 +773,34 @@
       pc = (v) => ((v / max) * 100).toFixed(2) + "%",
       sp = (r.o2sup / max) * 100;
     const o2 = `<div class="o2"><h4>Oxygen needed ${f(r.o2tot, 1)} lb O₂/day</h4><div class="bar"><i style="width:${pc(r.o2c)};background:var(--mute)" title="Carbonaceous"></i><i style="width:${pc(r.o2n)};background:var(--water)" title="Nitrification"></i><i style="width:${pc(r.o2res)};background:color-mix(in srgb,var(--mute) 35%,transparent)" title="Reserve"></i></div><div class="scale"><div class="tick${sp > 60 ? " flip" : ""}" style="left:${Math.min(sp, 100).toFixed(2)}%;border-color:var(--acc)"><b class="num">${f(r.o2sup, 1)}</b> <span class="mute">lb O₂/day supplied</span></div></div><div class="key"><span><i style="background:var(--mute)"></i>Carbonaceous (BOD)</span><span><i style="background:var(--water)"></i>Nitrification</span><span><i style="background:color-mix(in srgb,var(--mute) 35%,transparent)"></i>Reserve</span><span><i style="background:var(--acc)"></i>Supplied by selected units</span></div></div>`;
-    $("train").innerHTML = r.zones
+    if (bad && !held) $("train").innerHTML = `<p class="mute" style="margin: 0 0 0 60px">${NO_RESULT}</p>`;
+    if (!bad) $("train").innerHTML = r.zones
       .map(
         (z, i) =>
           `<article class="zc${z.off ? " off" : ""}"><div class="zn">${i + 1}</div><div class="zb"><div class="zh"><h3>${esc(z.n)}</h3><span class="v">${z.off ? "Not required" : f(z.v) + " <small>gal</small>" + (z.adj ? `<span class="rec">rec. ${f(z.rec)}</span>` : "")}</span></div>${z.kv.length ? `<dl class="kv">${z.kv.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : `<p class="d">${esc(z.d)}</p>`}${z.x === "sh" ? o2 : ""}</div></article>`,
       )
       .join("");
-    $("ztot").textContent = f(r.volTot) + " gal";
+    $("ztot").textContent = bad ? "–" : f(r.volTot) + " gal";
     const zs = r.zones.filter((q) => !q.off),
       zkeys = zs.map((q) => q.k).join();
-    if ($("zvtab").dataset.keys !== zkeys) {
+    if (bad) {
+      // The boxes stay, since one of them may be the one to fix
+      for (const e of $("zvtab").querySelectorAll('[id^="zvr_"], [id^="zvh_"], [id^="zvs_"]')) e.textContent = "–";
+      for (const e of $("zvtab").querySelectorAll("input")) e.placeholder = "";
+      for (const e of $("zvtab").querySelectorAll('[id^="zvs_"]')) e.style.color = "var(--mute)";
+    } else if ($("zvtab").dataset.keys !== zkeys) {
       $("zvtab").dataset.keys = zkeys;
       $("zvtab").innerHTML = zs
         .map(
           (q) =>
-            `<tr><td>${esc(q.n)}</td><td class="r num" id="zvr_${q.k}"></td><td><input type="number" min="0" step="10" id="zv_${q.k}" data-zv="${q.k}" aria-label="${esc(q.n)} design volume, gallons"></td><td class="r num" id="zvh_${q.k}"></td><td id="zvs_${q.k}" style="font-weight:500;white-space:nowrap"></td></tr>`,
+            `<tr><td>${esc(q.n)}</td><td class="r num" id="zvr_${q.k}"></td><td><input type="text" inputmode="decimal" id="zv_${q.k}" data-zv="${q.k}" data-unit="gal" aria-label="${esc(q.n)} design volume, gallons"></td><td class="r num" id="zvh_${q.k}"></td><td id="zvs_${q.k}" style="font-weight:500;white-space:nowrap"></td></tr>`,
         )
         .join("");
       for (const q of zs) {
         $("zv_" + q.k).value = +S.zv[q.k] > 0 ? S.zv[q.k] : "";
       }
     }
-    for (const q of zs) {
+    for (const q of bad ? [] : zs) {
       $("zvr_" + q.k).textContent = f(q.rec);
       $("zv_" + q.k).placeholder = f(q.rec);
       $("zvh_" + q.k).textContent = f(q.hrt, 1);
@@ -722,11 +816,12 @@
         e.style.color = "var(--ok)";
       }
     }
-    $("sbar").innerHTML = `<span><b>${isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${f(r.cfm, 1)}</b> CFM</span><span><b>${f(r.volTot)}</b> gal total</span><span style="color:${bad || odd ? "var(--acc)" : "#3ccf8e"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
+    $("sbar").innerHTML = `<span><b>${!bad && isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${g(r.cfm, 1)}</b> CFM</span><span><b>${g(r.volTot)}</b> gal total</span><span style="color:${{ ok: "#3ccf8e", warn: "var(--acc)" }[st.dataset.s] || "inherit"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
 
     // Effluent check table and design notes
     const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
-    $("effl").innerHTML =
+    if (bad && !held) $("effl").innerHTML = `<tr><td colspan="4" class="mute">${NO_RESULT}</td></tr>`;
+    if (!bad) $("effl").innerHTML =
       Object.keys(nm)
         .map((p) => {
           const i = +S[p + "_in"],
@@ -807,8 +902,13 @@
       else x += `. Retention is ${f(q.hrt, 1)} h.`;
       w.push(x);
     }
-    $("warns").innerHTML = w.map((x) => `<li>${esc(x)}</li>`).join("");
-    $("nonotes").hidden = w.length > 0;
+    // Notes past the input checks are about the results, so they wait until there are some
+    const all = bad ? w.slice(0, inputNotes) : w;
+    const notes = typing ? all.filter((x) => shownNotes.includes(x)) : all;
+    shownNotes = notes;
+    $("warns").innerHTML = notes.map((x) => `<li>${esc(x)}</li>`).join("");
+    $("nonotes").hidden = notes.length > 0 || bad;
+    markBoxes(near.filter((x) => notes.includes(x.t)));
 
     // Worked calculation table (also used by the PDF report).
     // Each row: step, equation with the project's numbers substituted, result.
@@ -876,7 +976,8 @@
     const Q2 = +S.flow || 0;
     const cv = (x) => f(+x || 0); // concentration as entered
     const ld = (lbl, cin) => `${f(Q2)} GPD × ${cv(cin)} mg/L × 8.34×10⁻⁶`;
-    $("calc").innerHTML = [
+    if (bad && !held) $("calc").innerHTML = `<tr><td colspan="3" class="mute">${NO_RESULT}</td></tr>`;
+    if (!bad) $("calc").innerHTML = [
       H("Design flow"),
       R("Application", "", esc(APPS[S.app]), ""),
       R("Design flow, Q", S.fmode === "est" ? `${f(+S.est_n)} ${plural(estUnit())} × ${f(+S.est_gpd)} GPD each` : "Known design flow", f(Q2), "GPD"),
@@ -977,12 +1078,34 @@
     return S.ex
       .map((k) => $(k))
       .filter((el) => el && !el.disabled && !el.closest("[hidden]"))
-      .map((el) => {
-        const a = el.getAttribute("aria-label");
-        if (a) return a.replace(/, mg\/L$/, "");
-        const lab = document.querySelector(`label[for="${el.id}"]`);
-        return lab && lab.firstChild ? lab.firstChild.textContent.trim() : el.id;
-      });
+      .map(fieldName);
+  }
+  // Puts each message under its own box, as well as in the design notes
+  function markBoxes(msgs) {
+    for (const e of document.querySelectorAll(".boxmsg")) e.remove();
+    for (const el of document.querySelectorAll("[aria-describedby^='msg_']")) {
+      el.removeAttribute("aria-describedby");
+      el.removeAttribute("aria-invalid");
+    }
+    for (const { id, t, bad } of msgs) {
+      const el = $(id),
+        host = el && el.closest(".fld, td, .ci");
+      if (!host) continue;
+      const m = document.createElement("span");
+      m.className = bad ? "boxmsg" : "boxmsg check";
+      m.id = "msg_" + id;
+      m.textContent = t;
+      host.append(m);
+      el.setAttribute("aria-describedby", m.id);
+      if (bad) el.setAttribute("aria-invalid", "true");
+    }
+  }
+  function fieldName(el) {
+    const a = el.getAttribute("aria-label");
+    if (a) return a.replace(/, mg\/L$/, "");
+    const lab = document.querySelector(`label[for="${el.id}"]`);
+    if (lab && lab.firstChild) return (lab.firstChild.firstChild || lab.firstChild).textContent.trim();
+    return el.id;
   }
   function markExamples() {
     for (const k of EX_KEYS) $(k).classList.toggle("ex", S.ex.includes(k));
@@ -1033,6 +1156,7 @@
       ...r.zones.map((z, i) => `  ${i + 1}. ${z.n}: ${z.off ? "not required" : f(z.v) + " gal" + (z.adj ? `, adjusted from ${f(z.rec)} gal` : "")}`),
       `  Total: ${f(r.volTot)} gal, ${f(r.hrtTot, 1)} h retention`,
       `Sludge: ${f(r.sludgeLb, 2)} lb/day, about ${f(r.sludgeGal * 365)} gal/year at ${c.solids}% solids`,
+      BASIS_NOTE,
       CHECKED_NOTE,
       `Calculated with the SludgeHammer Design Calculator, version ${Calc.VERSION}. For design guidance only.`,
     ].join("\n");
@@ -1041,26 +1165,38 @@
   // ------------------------------------------------------------------
   // Events
   // ------------------------------------------------------------------
+  document.addEventListener("focusout", (e) => {
+    if (!typing || !e.target.matches("input")) return;
+    // "12 in" becomes 12 once the box is left, so it shows how the entry was read
+    if (e.target.dataset.unit) {
+      const n = readBox(e.target);
+      if (Number.isFinite(n) && !Number.isFinite(Calc.readEntry(e.target.value))) e.target.value = n;
+    }
+    typing = false;
+    update();
+  });
+  const atLeast0 = (n) => (n === "" ? "" : Math.max(0, n)); // a blank stays blank
   document.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.matches('input[inputmode="decimal"], input[type="text"]')) typing = true;
     if (S.ex.includes(t.id)) {
       S.ex = S.ex.filter((k) => k !== t.id);
       markExamples();
       save();
     }
     if (IDS.includes(t.id)) {
-      if (t.type === "number" && +t.value < 0) t.value = "0";
-      S[t.id] = t.type === "number" ? (t.value === "" ? "" : Math.max(0, +t.value)) : t.value;
-    } else if (t.dataset.c) S.c[t.dataset.c] = Math.max(0, +t.value || 0);
+      if (t.inputMode === "decimal") {
+        const n = entry(t);
+        if (n < 0) t.value = "0";
+        S[t.id] = n === "" ? "" : Math.max(0, n);
+      } else S[t.id] = t.value;
+    } else if (t.dataset.c) S.c[t.dataset.c] = atLeast0(entry(t));
     else if (t.dataset.zv) {
-      S.zv[t.dataset.zv] = t.value === "" ? "" : +t.value;
-    } else if (t.dataset.t) {
-      const [k, p] = t.dataset.t.split(".");
-      S.typ[k][p] = Math.max(0, +t.value || 0);
+      S.zv[t.dataset.zv] = entry(t);
     } else if (t.name === "fmode" || t.name === "src" || t.id === "app" || t.id === "est_use") return;
     else if (t.dataset.m !== undefined) {
       const m = S.models[+t.dataset.m];
-      m[t.dataset.k] = ["q", "v", "di", "cl"].includes(t.dataset.k) ? Math.max(0, +t.value || 0) : t.value;
+      m[t.dataset.k] = ["q", "v", "di", "cl"].includes(t.dataset.k) ? atLeast0(entry(t)) : t.value;
       const o = $("model").options[+t.dataset.m];
       if (o) o.textContent = m.n;
     } else if (t.id === "nit" || t.id === "den" || t.id === "fogon" || t.id === "combine") return;
@@ -1141,12 +1277,36 @@
     save();
     $("m_n" + (S.models.length - 1)).focus();
   });
+  // A short message at the bottom of the screen, with an Undo button when undo is given.
+  function toast(msg, undo) {
+    const t = $("toast");
+    t.textContent = msg;
+    if (undo) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Undo";
+      b.onclick = () => {
+        undo();
+        toast("Undone.");
+      };
+      t.append(" ", b);
+    }
+    t.hidden = false;
+    clearTimeout(t._h);
+    t._h = setTimeout(() => (t.hidden = true), undo ? 8000 : 2200);
+  }
   $("resetBtn").addEventListener("click", () => {
-    if (!confirm("Reset to the starting example? This clears the project and any ABG models you added.")) return;
+    const had = !isStart();
+    if (had) setLastJob(JSON.stringify(S));
     startOver();
     renderForm();
     update();
     save();
+    toast("Reset to the starting example.", had ? bringBack : null);
+  });
+  $("backBtn").addEventListener("click", () => {
+    bringBack();
+    toast("Brought back the last job.");
   });
   $("copyBtn").addEventListener("click", async () => {
     const m = $("copyMsg");
@@ -1291,8 +1451,9 @@
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...SL);
-    doc.text(PA(CHECKED_NOTE), M, y + 6);
-    y += 14;
+    const notes = doc.splitTextToSize(PA(`${BASIS_NOTE} ${CHECKED_NOTE}`), W - 2 * M);
+    doc.text(notes, M, y + 6);
+    y += 8 + notes.length * 10;
     const base = {
       theme: "grid",
       styles: { font: "helvetica", fontSize: 8.5, cellPadding: 3.5, textColor: INK, lineColor: RU, lineWidth: 0.5, overflow: "linebreak" },
@@ -1537,8 +1698,12 @@
 
   // Start
   $("appVer").textContent = `Version ${Calc.VERSION}, released ${Calc.RELEASE_DATE}.`;
+  $("basisNote").textContent = BASIS_NOTE;
   $("checkedNote").textContent = CHECKED_NOTE;
   load();
+  try {
+    setLastJob(localStorage.getItem(LAST_KEY));
+  } catch (e) {}
   renderForm();
   update();
 }

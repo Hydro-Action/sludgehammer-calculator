@@ -14,7 +14,10 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
+  const TOAST = document.getElementById('toast'); // kept here because a dialog redraw can take it off the page
   const KEY_CUR = 'tdhcalc.current', KEY_PROJ = 'tdhcalc.projects', KEY_PUMPS = 'tdhcalc.pumps';
+  // Unsaved work that was replaced by another project is kept here and listed under Recent projects.
+  const KEY_ASIDE = 'tdhcalc.aside', KEY_UNSAVED = 'tdhcalc.unsaved', ASIDE_MAX = 10;
 
   // ------------------------------------------------------------------ state
   const pipe = (nom, cls = 'PVC Sch 40') => ({ cls, nom, id: '' });
@@ -96,7 +99,19 @@
   }
   let S = withState(LS.get(KEY_CUR, {}));
   let R = null;
-  let dirty = false;
+  // True when the open project has changes that aren't in Recent projects. It's kept between visits.
+  let dirty = (() => {
+    if (!LS.get(KEY_CUR, null)) return false;
+    const u = LS.get(KEY_UNSAVED, null);
+    if (u !== null) return !!u;
+    const p = (LS.get(KEY_PROJ, {}) || {})[S.id]; // saved before the flag was kept
+    return !p || JSON.stringify(p.state) !== JSON.stringify(S);
+  })();
+  function setDirty(v) {
+    dirty = v;
+    LS.set(KEY_UNSAVED, v);
+    $('#saveState').textContent = v ? 'Unsaved changes' : '';
+  }
   let selectedRecent = null;
   let activePump = null;
   let diagOpen = true;
@@ -116,6 +131,9 @@
   const catOf = p => CATS.some(c => c.id === p.category) ? p.category : 'other';
   const catLabel = id => (CATS.find(c => c.id === id) || { label: 'Other / uncategorized' }).label;
   const saveUser = () => LS.set(KEY_PUMPS, USER);
+  // A curve with a blank point isn't used. Skipping the point would draw a line the manufacturer didn't publish.
+  const curveGap = p => p.pts.some(x => !Number.isFinite(x.Q) || !Number.isFinite(x.H));
+  const curveOf = p => curveGap(p) ? [] : p.pts;
 
   // ------------------------------------------------------------------ form helpers
   // Ties each label to its field so clicking the label works and screen readers read it.
@@ -138,7 +156,7 @@
   const helpTag = h => h ? `<div class="help">${h}</div>` : '';
   function fNum(path, label, unit, o = {}) {
     const v = getP(path);
-    return `<div class="frow"><label>${label}</label><div class="inp"><input type="number" step="any" data-path="${path}" data-type="num" value="${esc(v)}" ${o.min !== undefined ? `min="${o.min}"` : ''}>${unitTag(unit)}</div>${helpTag(o.help)}</div>`;
+    return `<div class="frow"><label>${label}</label><div class="inp"><input type="text" inputmode="decimal" data-path="${path}" data-type="num" value="${esc(v)}">${unitTag(unit)}</div>${helpTag(o.help)}</div>`;
   }
   function fText(path, label, o = {}) {
     return `<div class="frow ${o.wide ? 'wide' : ''}"><label>${label}</label><div class="inp plain"><input type="${o.type || 'text'}" data-path="${path}" value="${esc(getP(path))}" placeholder="${esc(o.ph || '')}"></div>${helpTag(o.help)}</div>`;
@@ -153,7 +171,7 @@
   }
   function fUnitNum(path, unitPath, label, o = {}) {
     const u = getP(unitPath);
-    return `<div class="frow"><label>${label}</label><div class="inp"><input type="number" step="any" data-path="${path}" data-type="num" value="${esc(getP(path))}"><select data-path="${unitPath}" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${u === 'ft' ? 'selected' : ''} value="ft">ft</option><option ${u === 'psi' ? 'selected' : ''} value="psi">psi</option></select></div>${helpTag(o.help)}</div>`;
+    return `<div class="frow"><label>${label}</label><div class="inp"><input type="text" inputmode="decimal" data-path="${path}" data-type="num" value="${esc(getP(path))}"><select data-path="${unitPath}" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${u === 'ft' ? 'selected' : ''} value="ft">ft</option><option ${u === 'psi' ? 'selected' : ''} value="psi">psi</option></select></div>${helpTag(o.help)}</div>`;
   }
   function fPipe(path, label) {
     const p = getP(path) || {};
@@ -167,15 +185,15 @@
       <div class="pipe-sel">
         <div class="inp"><select data-path="${path}.cls" data-rerender="1">${clsOpts}</select></div>
         <div class="inp ${custom ? 'disabled' : ''}"><select data-path="${path}.nom" data-rerender="1" ${custom ? 'disabled' : ''}>${nomOpts}</select></div>
-        <div class="inp ${custom ? '' : 'disabled'}"><input type="number" step="any" data-path="${path}.id" data-type="num" data-rerender="1" placeholder="ID" value="${esc(p.id)}" ${custom ? '' : 'disabled'}><span class="unit">in</span></div>
+        <div class="inp ${custom ? '' : 'disabled'}"><input type="text" inputmode="decimal" data-path="${path}.id" data-type="num" data-rerender="1" placeholder="ID" value="${esc(p.id)}" ${custom ? '' : 'disabled'}><span class="unit">in</span></div>
       </div></div>`;
   }
   function fFittings(path) {
     const seg = getP(path);
     const count = C.FITTINGS.reduce((t, f) => t + (+seg.fit[f.k] || 0), 0);
-    const rows = C.FITTINGS.map(f => `<div class="frow"><label>${f.label}</label><div class="inp sm"><input type="number" step="1" min="0" data-path="${path}.fit.${f.k}" data-type="num" value="${esc(seg.fit[f.k])}"></div></div>`).join('');
+    const rows = C.FITTINGS.map(f => `<div class="frow"><label>${f.label}</label><div class="inp sm"><input type="text" inputmode="decimal" data-path="${path}.fit.${f.k}" data-type="num" value="${esc(seg.fit[f.k])}"></div></div>`).join('');
     return `<details class="fit"><summary>Fittings &amp; valves (${count} fitting${count === 1 ? '' : 's'}${+seg.kOther ? ', ΣK other ' + seg.kOther : ''})</summary>
-      <div class="fitgrid">${rows}<div class="frow"><label>Other ΣK</label><div class="inp sm"><input type="number" step="any" data-path="${path}.kOther" data-type="num" value="${esc(seg.kOther)}"></div></div></div></details>`;
+      <div class="fitgrid">${rows}<div class="frow"><label>Other ΣK</label><div class="inp sm"><input type="text" inputmode="decimal" data-path="${path}.kOther" data-type="num" value="${esc(seg.kOther)}"></div></div></div></details>`;
   }
   const card = (title, body, extra = '') => `<div class="card"><div class="card-h">${title}<span class="spacer"></span>${extra}</div><div class="card-b">${body}</div></div>`;
   const sub = t => `<div class="sub">${t}</div>`;
@@ -193,6 +211,8 @@
     const projs = LS.get(KEY_PROJ, {});
     const list = Object.values(projs).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
     const rows = list.map(p => `<tr data-id="${esc(p.state.id)}" class="${selectedRecent === p.state.id ? 'sel' : ''}"><td><button class="linkbtn" data-open="${esc(p.state.id)}" title="Open this project">${esc(p.name || 'Untitled')}</button></td><td>${esc(C.SYSTEM_TYPES[p.state.systemType] ? p.state.systemType.toUpperCase() : '')}</td><td>${esc(new Date(p.savedAt).toLocaleString())}</td><td style="width:30px"><button class="linkbtn" data-del="${esc(p.state.id)}" title="Remove from list" aria-label="Remove ${esc(p.name || 'Untitled')} from list">✕</button></td></tr>`).join('');
+    const aside = asideList();
+    const asideRows = aside.map(a => { const n = esc((a.state.info || {}).name || 'Untitled'), k = esc(a.key); return `<tr><td><button class="linkbtn" data-aside="${k}" title="Open these changes">${n} (unsaved changes)</button></td><td>${esc(C.SYSTEM_TYPES[a.state.systemType] ? a.state.systemType.toUpperCase() : '')}</td><td>${esc(new Date(a.at).toLocaleString())}</td><td style="width:30px"><button class="linkbtn" data-rmaside="${k}" title="Remove from list" aria-label="Remove unsaved changes to ${n} from list">✕</button></td></tr>`; }).join('');
     const ptypes = Object.entries(C.PROJECT_TYPES).map(([k, l]) => `<label class="opt ${S.projectType === k ? 'on' : ''}"><input type="radio" name="ptype" data-path="projectType" value="${k}" data-rerender="1" ${S.projectType === k ? 'checked' : ''}><div><b>${l}</b></div></label>`).join('');
     const stypes = Object.entries(C.SYSTEM_TYPES).map(([k, l]) => `<label class="opt ${S.systemType === k ? 'on' : ''}"><input type="radio" name="stype" data-path="systemType" value="${k}" data-rerender="1" ${S.systemType === k ? 'checked' : ''}><div><b>${l}</b><span>${SYS_DESC[k]}</span></div></label>`).join('');
     $('#page-start').innerHTML = `
@@ -210,13 +230,13 @@
               <tr><td>Report</td><td>Inputs, equations with values, results, design checks</td></tr>
             </table>`)}
           ${card('Recent projects', `
-            <div class="recent-wrap">${list.length ? `<table class="list"><thead><tr><th>Project name</th><th>Type</th><th>Saved</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">No saved projects yet. Click <b>Save</b> to keep a project in this list.</div>'}</div>
+            <div class="recent-wrap">${list.length || aside.length ? `<table class="list"><thead><tr><th>Project name</th><th>Type</th><th>Saved</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>${asideRows}${rows}</tbody></table>` : '<div class="empty">No saved projects yet. Click <b>Save</b> to keep a project in this list.</div>'}</div>
             <div class="btnrow">
               <button class="btn" id="stNew">New</button>
               <button class="btn" id="stOpen" ${selectedRecent ? '' : 'disabled'}>Open</button>
               <button class="btn" id="stBrowse">Browse…</button>
             </div>
-            <div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">Projects saved with <b>Save</b> are stored in this browser. Use <b>Export</b> to save a .tdh.json file you can share, back up, or open on another computer with <b>Browse…</b>.</div>
+            <div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">Projects saved with <b>Save</b> are stored in this browser. Use <b>Export</b> to save a .tdh.json file you can share, back up, or open on another computer with <b>Browse…</b>. If you open or start a project over unsaved changes, those changes are kept in this list. It holds the last ${ASIDE_MAX}.</div>
             <div class="help" id="privacy" style="font-size:12px;color:var(--faint);margin-top:8px"><b>Privacy:</b> What you enter is saved only in this browser. The calculator doesn't send it anywhere, and it doesn't use cookies or tracking. The online version is hosted by GitHub, which logs visitor IP addresses.</div>`)}
         </div>
         <div>
@@ -245,9 +265,17 @@
     });
     $$('#page-start [data-open]').forEach(b => b.addEventListener('click', () => openSaved(b.dataset.open)));
     $$('#page-start [data-del]').forEach(b => b.addEventListener('click', () => {
-      const p = LS.get(KEY_PROJ, {});
-      if (!confirm(`Remove "${(p[b.dataset.del] || {}).name || 'Untitled'}" from the recent projects list?`)) return;
-      delete p[b.dataset.del]; LS.set(KEY_PROJ, p); if (selectedRecent === b.dataset.del) selectedRecent = null; renderStart();
+      const p = LS.get(KEY_PROJ, {}), id = b.dataset.del, gone = p[id];
+      delete p[id]; LS.set(KEY_PROJ, p); if (selectedRecent === id) selectedRecent = null; renderStart();
+      toast(`Removed "${(gone || {}).name || 'Untitled'}" from recent projects.`, () => {
+        const q = LS.get(KEY_PROJ, {}); q[id] = gone; LS.set(KEY_PROJ, q); if (currentTab === 'start') renderStart();
+      });
+    }));
+    $$('#page-start [data-aside]').forEach(b => b.addEventListener('click', () => openAside(b.dataset.aside)));
+    $$('#page-start [data-rmaside]').forEach(b => b.addEventListener('click', () => {
+      const before = asideList();
+      dropAside(b.dataset.rmaside); renderStart();
+      toast('Removed the unsaved changes from recent projects.', () => { LS.set(KEY_ASIDE, before); if (currentTab === 'start') renderStart(); });
     }));
     $('#stNew').onclick = newProject;
     $('#stOpen').onclick = () => selectedRecent && openSaved(selectedRecent);
@@ -397,8 +425,8 @@
     const teeHelp = R && R.design && R.design.tee ? `<div class="help" style="font-size:12px;color:var(--faint);margin-top:8px">The tee where the force main joins the ${S.systemType === 'spray' ? 'header' : 'manifold'} is added automatically (K = ${R.design.tee.K}). Do not include it in the fittings above.</div>` : '';
     const valve = S.valve.use;
     const addRows = S.addons.map((a, i) => `<tr><td><div class="inp plain"><input data-path="addons.${i}.label" value="${esc(a.label)}" placeholder="Device (e.g. disc filter)" aria-label="Device name"></div></td>
-      <td><div class="inp"><input type="number" step="any" data-path="addons.${i}.val" data-type="num" aria-label="Device loss" value="${esc(a.val)}"><select data-path="addons.${i}.unit" aria-label="Device loss unit" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${a.unit === 'ft' ? 'selected' : ''}>ft</option><option ${a.unit === 'psi' ? 'selected' : ''}>psi</option></select></div></td>
-      <td><div class="inp" title="Flow at which this loss was read (blank = design flow)"><input type="number" step="any" data-path="addons.${i}.q" data-type="num" value="${esc(a.q)}" placeholder="Q ref" aria-label="Flow the loss was read at"><span class="unit">gpm</span></div></td>
+      <td><div class="inp"><input type="text" inputmode="decimal" data-path="addons.${i}.val" data-type="num" aria-label="Device loss" value="${esc(a.val)}"><select data-path="addons.${i}.unit" aria-label="Device loss unit" style="width:auto;border-left:1px solid var(--border);background:var(--surface-2)"><option ${a.unit === 'ft' ? 'selected' : ''}>ft</option><option ${a.unit === 'psi' ? 'selected' : ''}>psi</option></select></div></td>
+      <td><div class="inp" title="Flow at which this loss was read (blank = design flow)"><input type="text" inputmode="decimal" data-path="addons.${i}.q" data-type="num" value="${esc(a.q)}" placeholder="Q ref" aria-label="Flow the loss was read at"><span class="unit">gpm</span></div></td>
       <td><button class="linkbtn" data-rmaddon="${i}" title="Remove">✕</button></td></tr>`).join('');
     return `
       <div class="card diagram-card"><details id="diagDetails" ${diagOpen ? 'open' : ''}><summary class="card-h">▸ System diagram<span class="spacer"></span><span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--faint)">updates as you edit</span></summary><div class="card-b diagbox" id="diagBox"></div></details></div>
@@ -456,13 +484,37 @@
   const rr = (k, v, unit, o = {}) => `<div class="rrow ${o.cls || ''}"><span class="k">${o.flag ? '<span class="flag"></span>' : ''}${k}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ''}</span></div>`;
   const multi = (vals, d, unit) => vals.map(v => fmt(v, d)).join(' / ') + (unit ? `<small>${unit}</small>` : '');
 
+  // The unit shown beside a number box, from its label or its unit list
+  const unitOf = el => {
+    const box = el.closest('.inp'), u = box && (box.querySelector('select') || box.querySelector('.unit'));
+    return u ? u.value || u.textContent : '';
+  };
+  const readBox = el => C.readEntry(el.value, unitOf(el));
+  // Once a box is left, "12 ft" becomes 12, so it shows how the entry was read.
+  function dropUnit(el) {
+    const n = readBox(el);
+    if (Number.isFinite(n) && !Number.isFinite(C.readEntry(el.value))) el.value = n;
+  }
+  const badEntry = el => { const u = unitOf(el); return `Type a number here${/[a-z%]/i.test(u) ? ' in ' + esc(u) : ''}, like 1200 or 1,200.`; };
   // Shows an input error next to its field, as well as at the top of the results.
   function markFieldError() {
     $$('#page-params .field-err').forEach(e => { e.outerHTML = ''; });
     $$('#page-params [aria-invalid]').forEach(e => { e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
+    // A box that can't be read as a number. The box being typed in waits until it's left.
+    const rowsMarked = new Set();
+    $$('#page-params [data-type="num"]').forEach((f, i) => {
+      if (f.disabled || !f.value.trim() || Number.isFinite(readBox(f))) return;
+      if (typing && f === document.activeElement) return;
+      const row = f.closest('.frow') || f.closest('td');
+      if (!row) return;
+      f.setAttribute('aria-invalid', 'true');
+      f.setAttribute('aria-describedby', 'entryErr' + i);
+      row.insertAdjacentHTML('beforeend', `<div class="field-err" id="entryErr${i}">${badEntry(f)}</div>`);
+      rowsMarked.add(row);
+    });
     if (!R || !R.errorPath) return;
     const f = $(`#page-params [data-path="${R.errorPath}"]`), row = f && f.closest('.frow');
-    if (!row) return;
+    if (!row || rowsMarked.has(row)) return;
     f.setAttribute('aria-invalid', 'true');
     f.setAttribute('aria-describedby', 'fieldErr');
     row.insertAdjacentHTML('beforeend', `<div class="field-err" id="fieldErr">${esc(R.errors[0])}</div>`);
@@ -651,8 +703,8 @@
   function chartData() {
     const sel = new Set(S.chart.selected);
     const pumps = allPumps().map((p, i) => ({ p, color: pumpColor(i) })).filter(x => sel.has(x.p.id)).map(x => ({
-      id: x.p.id, name: x.p.name, color: x.color, pts: x.p.pts, op: R.curve ? C.operatingPoint(x.p.pts, R.curve) : null,
-      op2: R.curveMin ? C.operatingPoint(x.p.pts, R.curveMin) : null
+      id: x.p.id, name: x.p.name, color: x.color, pts: curveOf(x.p), gap: curveGap(x.p), op: R.curve ? C.operatingPoint(curveOf(x.p), R.curve) : null,
+      op2: R.curveMin ? C.operatingPoint(curveOf(x.p), R.curveMin) : null
     }));
     const duty = R.errors.length ? [] : R.scenarios.map(s => ({ Q: s.Q, H: s.TDH, label: R.scenarios.length > 1 ? s.label : 'Design point' }));
     const systems = [{ pts: R.curve || [], color: '#1b75bc' }];
@@ -717,7 +769,7 @@
     $('#findBtn').onclick = () => {
       const Q = +S.chart.findQ, H = (+S.chart.findH) * (1 + (+S.chart.findPct || 0) / 100);
       const cat = S.chart.findCat || '';
-      findResult = new Set(allPumps().filter(p => (!cat || catOf(p) === cat) && C.pumpMeets(p.pts, Q, H) !== null).map(p => p.id));
+      findResult = new Set(allPumps().filter(p => (!cat || catOf(p) === cat) && C.pumpMeets(curveOf(p), Q, H) !== null).map(p => p.id));
       S.chart.selected = Array.from(new Set(S.chart.selected.concat(Array.from(findResult))));
       renderChart();
     };
@@ -736,6 +788,8 @@
   function pumpDescHtml() {
     const p = allPumps().find(x => x.id === activePump);
     if (!p) return '<div class="empty">Hover over or select a pump to see its details.</div>';
+    if (curveGap(p)) return `<h4>${esc(p.name)}</h4><div style="white-space:pre-wrap;color:var(--muted)">${esc(p.desc || '')}</div>${pumpSpecHtml(p)}
+      <div class="field-err" style="margin-top:8px">This pump's curve has a blank point, so it isn't used. Fill it in under Manage pump library.</div>`;
     const op = R.curve ? C.operatingPoint(p.pts, R.curve) : null;
     const meets = R.errors.length ? [] : R.scenarios.map(s => ({ s, h: C.pumpMeets(p.pts, s.Q, s.TDH) }));
     return `<h4>${esc(p.name)}</h4><div style="white-space:pre-wrap;color:var(--muted)">${esc(p.desc || '')}</div>${pumpSpecHtml(p)}
@@ -793,7 +847,7 @@
         <div class="btnrow"><button class="btn small" id="pDup">Duplicate to edit</button></div>
         <div class="help" style="font-size:12px;color:var(--faint);margin-top:10px">Built-in pumps come with the app and can't be changed here. Use "Duplicate to edit" to make your own copy.</div>`;
     } else if (p) {
-      const pts = p.pts.map((pt, i) => `<tr><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="Q" aria-label="Flow" value="${pt.Q}"><span class="unit">gpm</span></div></td><td><div class="inp"><input type="number" step="any" data-pt="${i}" data-f="H" aria-label="Head" value="${pt.H}"><span class="unit">ft</span></div></td><td><button class="linkbtn" data-rmpt="${i}">✕</button></td></tr>`).join('');
+      const pts = p.pts.map((pt, i) => `<tr><td><div class="inp"><input type="text" inputmode="decimal" data-pt="${i}" data-f="Q" aria-label="Flow" value="${pt.Q}"><span class="unit">gpm</span></div></td><td><div class="inp"><input type="text" inputmode="decimal" data-pt="${i}" data-f="H" aria-label="Head" value="${pt.H}"><span class="unit">ft</span></div></td><td><button class="linkbtn" data-rmpt="${i}">✕</button></td></tr>`).join('');
       const catOpts = CATS.map(c => `<option value="${c.id}" ${catOf(p) === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
       const fld = (id, label, val, ph) => `<div class="frow wide"><label>${label}</label><div class="inp plain"><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph || '')}"></div></div>`;
       main = `
@@ -829,13 +883,40 @@
       const bind = (id, key) => { $(id).oninput = e => { p[key] = e.target.value; saveUser(); if (key === 'name') { const b = $(`[data-dsel="${p.id}"]`); if (b) b.textContent = p.name || 'Unnamed pump'; } }; };
       bind('#pName', 'name'); bind('#pMfr', 'manufacturer'); bind('#pSeries', 'series'); bind('#pHp', 'hp'); bind('#pSolids', 'solids'); bind('#pDesc', 'desc');
       $('#pCat').onchange = e => { p.category = e.target.value; saveUser(); renderPumpDialog(); };
-      $$('[data-pt]').forEach(inp => inp.oninput = () => { const v = parseFloat(inp.value); p.pts[+inp.dataset.pt][inp.dataset.f] = Number.isFinite(v) ? v : 0; saveUser(); });
+      $$('[data-pt]').forEach(inp => inp.oninput = () => {
+        const v = readBox(inp);
+        p.pts[+inp.dataset.pt][inp.dataset.f] = Number.isFinite(v) ? v : '';
+        saveUser();
+        if (Number.isFinite(v)) markPoint(inp);
+      });
+      $$('[data-pt]').forEach(inp => { inp.onchange = () => { dropUnit(inp); markPoint(inp); }; markPoint(inp); });
       $$('[data-rmpt]').forEach(b => b.onclick = () => { p.pts.splice(+b.dataset.rmpt, 1); saveUser(); renderPumpDialog(); });
-      $('#pAddPt').onclick = () => { const last = p.pts[p.pts.length - 1] || { Q: 0, H: 0 }; p.pts.push({ Q: last.Q + 10, H: Math.max(0, last.H - 10) }); saveUser(); renderPumpDialog(); };
-      $('#pDel').onclick = () => { if (!confirm(`Delete "${p.name}" from your pump library?`)) return; USER = USER.filter(x => x.id !== p.id); S.chart.selected = S.chart.selected.filter(x => x !== p.id); dlgSel = allPumps()[0] && allPumps()[0].id; saveUser(); renderPumpDialog(); };
+      $('#pAddPt').onclick = () => { const last = p.pts[p.pts.length - 1] || { Q: 0, H: 0 }; p.pts.push({ Q: C.num(last.Q) + 10, H: Math.max(0, C.num(last.H) - 10) }); saveUser(); renderPumpDialog(); };
+      $('#pDel').onclick = () => {
+        const at = USER.indexOf(p), sel = S.chart.selected.slice();
+        USER = USER.filter(x => x.id !== p.id); S.chart.selected = S.chart.selected.filter(x => x !== p.id); dlgSel = allPumps()[0] && allPumps()[0].id; saveUser(); renderPumpDialog();
+        toast(`Deleted "${p.name || 'Unnamed pump'}" from your pump library.`, () => {
+          USER.splice(Math.max(0, at), 0, p); S.chart.selected = sel; dlgSel = p.id; saveUser();
+          if ($('#pumpDialog').open) renderPumpDialog(); else if (currentTab === 'chart') renderChart();
+        });
+      };
     }
   }
-  $('#pumpDialog').addEventListener('close', () => { USER.forEach(p => p.pts.sort((a, b) => a.Q - b.Q)); saveUser(); if (currentTab === 'chart') renderChart(); });
+  // Shows the message under a curve point that's blank or can't be read
+  function markPoint(inp) {
+    const td = inp.closest('td'), bad = !Number.isFinite(readBox(inp)), old = td.querySelector('.field-err');
+    if (old) old.remove();
+    inp.toggleAttribute('aria-invalid', bad);
+    if (bad) td.insertAdjacentHTML('beforeend', `<div class="field-err">${badEntry(inp)}</div>`);
+  }
+  $('#pumpDialog').addEventListener('close', () => {
+    USER.forEach(p => { if (!curveGap(p)) p.pts.sort((a, b) => a.Q - b.Q); });
+    saveUser();
+    if (currentTab === 'chart') renderChart();
+    const gap = USER.find(curveGap);
+    if (gap) toast(`"${gap.name || 'Unnamed pump'}" has a blank curve point, so it isn't used until that's filled in.`);
+  });
+  const importPoint = v => { const n = C.readEntry(v); return Number.isFinite(n) ? n : ''; };
   $('#pumpImport').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     f.text().then(txt => {
@@ -845,7 +926,7 @@
       arr.forEach(p => {
         if (!p || !p.name || !Array.isArray(p.pts) || p.builtin) return;
         const id = p.id && !allPumps().some(x => x.id === p.id) ? p.id : uid();
-        USER.push({ id, name: String(p.name), category: CATS.some(c => c.id === p.category) ? p.category : 'other', manufacturer: String(p.manufacturer || ''), series: String(p.series || ''), hp: String(p.hp || ''), solids: String(p.solids || ''), desc: String(p.desc || ''), pts: p.pts.map(x => ({ Q: +x.Q || 0, H: +x.H || 0 })) });
+        USER.push({ id, name: String(p.name), category: CATS.some(c => c.id === p.category) ? p.category : 'other', manufacturer: String(p.manufacturer || ''), series: String(p.series || ''), hp: String(p.hp || ''), solids: String(p.solids || ''), desc: String(p.desc || ''), pts: p.pts.map(x => ({ Q: importPoint(x && x.Q), H: importPoint(x && x.H) })) });
         added++;
       });
       saveUser(); toast(`Imported ${added} pump${added === 1 ? '' : 's'}`); renderPumpDialog();
@@ -884,16 +965,32 @@
     $('#projTitle').textContent = [S.info.name || 'Untitled project', C.SYSTEM_TYPES[S.systemType]].join(' · ');
   }
   let timer = null;
+  // While a box is being typed in, a new input error waits until the box is left, so a half-typed
+  // number doesn't flash a message. The results stay dimmed in the meantime.
+  let typing = false;
   function changed(rerender) {
     markDirty();
     clearTimeout(timer);
     if (rerender) { recompute(); renderCurrent(); return; }
-    timer = setTimeout(() => { recompute(); if (currentTab === 'params') renderResults(); else if (currentTab === 'report') renderReport(); }, 150);
+    timer = setTimeout(() => {
+      recompute();
+      if (currentTab === 'params') {
+        const cc = $('#colCalc'), hold = typing && R.errors.length > 0;
+        if (cc) cc.classList.toggle('held', hold);
+        if (!hold) renderResults();
+      } else if (currentTab === 'report') renderReport();
+    }, 150);
   }
+  document.querySelector('main').addEventListener('focusout', () => {
+    if (!typing) return;
+    typing = false;
+    clearTimeout(timer);
+    recompute();
+    if (currentTab === 'params') { const cc = $('#colCalc'); if (cc) cc.classList.remove('held'); renderResults(); }
+  });
   function markDirty() {
-    dirty = true;
     LS.set(KEY_CUR, S);
-    $('#saveState').textContent = 'Unsaved changes';
+    setDirty(true);
   }
   function onField(e) {
     const el = e.target;
@@ -902,11 +999,12 @@
     const toggle = el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT';
     const rer = el.dataset.rerender === '1';
     if (toggle && e.type !== 'change') return;
-    if (!toggle && e.type === 'change') { if (rer) changed(true); return; } // typed values: rerender after editing ends
+    if (!toggle && e.type === 'input') typing = true;
+    if (!toggle && e.type === 'change') { if (el.dataset.type === 'num') dropUnit(el); if (rer) changed(true); return; } // typed values: rerender after editing ends
     let v;
     if (el.type === 'checkbox') v = el.checked;
     else if (el.type === 'radio') { if (!el.checked) return; v = el.value; }
-    else if (el.dataset.type === 'num') { const n = parseFloat(el.value); v = Number.isFinite(n) ? n : ''; }
+    else if (el.dataset.type === 'num') { const n = readBox(el); v = Number.isFinite(n) ? n : ''; }
     else v = el.value;
     setP(path, v);
     const ei = S.examples.indexOf(path);
@@ -929,32 +1027,56 @@
     const p = LS.get(KEY_PROJ, {});
     p[S.id] = { name: S.info.name || 'Untitled', savedAt: new Date().toISOString(), state: S };
     if (!LS.set(KEY_PROJ, p)) { alert('Could not save to browser storage. Use Export instead.'); return; }
-    dirty = false; $('#saveState').textContent = 'Saved'; toast('Project saved');
+    setDirty(false); $('#saveState').textContent = 'Saved'; toast('Project saved');
     if (currentTab === 'start') renderStart();
   }
   function loadState(st) {
     S = withState(st);
     if (!S.id) S.id = uid();
-    findResult = null; dirty = false;
-    LS.set(KEY_CUR, S);
-    $('#saveState').textContent = '';
+    findResult = null;
+    LS.set(KEY_CUR, S); setDirty(false);
     recompute(); showTab('params');
   }
+  // Opening or starting a project over unsaved changes keeps a copy of them under Recent projects, and Undo
+  // goes straight back. It only asks first when the browser can't keep the copy.
+  const asideList = () => LS.get(KEY_ASIDE, []) || [];
+  const dropAside = key => LS.set(KEY_ASIDE, asideList().filter(x => x.key !== key));
+  function replaceProject(open, msg, onUndo) {
+    const prev = dirty ? { key: uid(), at: new Date().toISOString(), tab: currentTab, state: JSON.parse(JSON.stringify(S)) } : null;
+    const kept = prev && LS.set(KEY_ASIDE, [prev].concat(asideList()).slice(0, ASIDE_MAX));
+    if (prev && !kept && !confirm("This browser can't keep a copy of your unsaved changes. Go ahead without them?")) return;
+    open();
+    if (!prev) { if (msg) toast(msg); return; }
+    toast(`${msg || 'Started a new project.'} ${kept ? 'Your unsaved changes are under Recent projects.' : "Your unsaved changes weren't kept."}`, () => {
+      dropAside(prev.key);
+      if (onUndo) onUndo();
+      S = withState(prev.state); findResult = null; LS.set(KEY_CUR, S); setDirty(true);
+      recompute(); showTab(prev.tab);
+    });
+  }
   function openSaved(id) {
-    if (dirty && !confirm('Discard unsaved changes to the current project?')) return;
     const p = LS.get(KEY_PROJ, {})[id];
-    if (p) { loadState(p.state); toast(`Opened "${p.name}"`); }
+    if (p) replaceProject(() => loadState(p.state), `Opened "${p.name}".`);
+  }
+  function openAside(key) {
+    const a = asideList().find(x => x.key === key);
+    if (!a) return;
+    replaceProject(() => { loadState(a.state); setDirty(true); dropAside(key); }, `Opened the unsaved changes to "${a.state.info.name || 'Untitled'}".`,
+      () => LS.set(KEY_ASIDE, [a].concat(asideList())));
   }
   function newProject() {
-    if (dirty && !confirm('Discard unsaved changes to the current project?')) return;
-    S = withState({}); dirty = false; findResult = null; LS.set(KEY_CUR, S); $('#saveState').textContent = '';
-    recompute(); showTab('start');
+    replaceProject(() => {
+      S = withState({}); findResult = null; LS.set(KEY_CUR, S); setDirty(false);
+      recompute(); showTab('start');
+    }, '');
   }
   $('#fileOpen').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
-    if (dirty && !confirm('Discard unsaved changes to the current project?')) { e.target.value = ''; return; }
-    f.text().then(t => { const st = JSON.parse(t); const ps = st.state || st, sv = ps.calcVersion; loadState(ps); toast(sv && sv !== C.VERSION ? `Opened ${f.name} (saved with v${sv}; recalculated with v${C.VERSION})` : `Opened ${f.name}`); })
-      .catch(err => alert('Could not open the file: ' + err.message));
+    f.text().then(t => {
+      const st = JSON.parse(t), ps = st.state || st, sv = ps.calcVersion;
+      withState(ps); // a file that can't be read stops here, before anything is replaced
+      replaceProject(() => loadState(ps), sv && sv !== C.VERSION ? `Opened ${f.name}, saved with v${sv} and recalculated with v${C.VERSION}.` : `Opened ${f.name}.`);
+    }).catch(err => alert('Could not open the file: ' + err.message));
     e.target.value = '';
   });
   $('#btnNew').onclick = newProject;
@@ -971,14 +1093,30 @@
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); } });
   window.addEventListener('beforeprint', () => { if (currentTab !== 'report') renderReport(); });
 
-  function toast(msg) {
-    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+  // A short message at the bottom of the screen. With undo, it gets an Undo button and stays up longer.
+  // It's a popover so it shows above the pump library dialog. While that dialog is open, the rest of the
+  // page can't be clicked, so the message moves inside it.
+  function toast(msg, undo) {
+    const t = TOAST, host = document.querySelector('dialog[open]') || document.body;
+    if (t.parentNode !== host) host.appendChild(t);
+    t.textContent = msg;
+    if (undo) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Undo';
+      b.onclick = () => { hide(); undo(); toast('Undone.'); };
+      t.append(' ', b);
+    }
+    const pop = t.hasAttribute('popover') && t.showPopover;
+    if (pop) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
+    t.classList.add('show'); t.classList.toggle('act', !!undo);
+    function hide() { t.classList.remove('show'); setTimeout(() => { if (pop && !t.classList.contains('show') && t.matches(':popover-open')) t.hidePopover(); }, 250); }
+    clearTimeout(t._h); t._h = setTimeout(hide, undo ? 8000 : 2200);
   }
 
   { const v = document.getElementById('appVer'); if (v) { v.textContent = 'v' + C.VERSION; v.title = 'Released ' + C.RELEASE_DATE; } }
-  window.TDHApp = { getState: () => S, getResult: () => R, defaultState, withState, examplesInUse };
+  window.TDHApp = { chartData, openPumpDialog, getState: () => S, getResult: () => R, defaultState, withState, examplesInUse };
   recompute();
+  if (dirty) $('#saveState').textContent = 'Unsaved changes';
   // A link ending in #params, #chart or #report opens that tab.
   { const h = location.hash.slice(1); showTab(['start', 'params', 'chart', 'report'].includes(h) ? h : 'start'); }
 })();

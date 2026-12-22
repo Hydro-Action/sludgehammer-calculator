@@ -29,8 +29,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SludgeHammer® Design Calculator</title>
     <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
-    <link rel="stylesheet" href="fonts/fonts.css?v=2.4.0" />
-    <link rel="stylesheet" href="css/sh-site.css?v=2.4.0" />
+    <link rel="stylesheet" href="fonts/fonts.css?v=2.5.0" />
+    <link rel="stylesheet" href="css/sh-site.css?v=2.5.0" />
     <style>
       /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
          Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
@@ -69,7 +69,16 @@
       button.pri { background: var(--acc); color: #111; border-color: var(--acc); font-weight: 500; }
       button.pri:hover { border-color: #111; }
       input, select { font: inherit; font-size: 16px; min-height: 40px; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink); width: 100%; }
-      input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+      input[inputmode="decimal"] { text-align: right; font-variant-numeric: tabular-nums; }
+      input[aria-invalid] { border-color: var(--bad); }
+      .boxmsg { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; text-align: left; color: var(--bad); }
+      .boxmsg.check { color: var(--warn); }
+      .ci .boxmsg { grid-column: 1 / -1; margin: 0; }
+      .held { opacity: 0.4; }
+      .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 15px; }
+      .toast[hidden] { display: none; }
+      .toast button { min-height: 0; padding: 0 0 0 10px; border: 0; background: none; color: #fff; text-decoration: underline; }
+      .toast button:focus-visible { outline: 2px solid #fff; }
       /* Starting example values, until they are changed or confirmed */
       input.ex, select.ex { font-style: italic; color: var(--mute); }
       input.ex { padding-right: 11px; } /* italic digits lean past a right-aligned edge */
@@ -230,6 +239,7 @@
             <button class="pri" id="pdfBtn" type="button">Download PDF</button>
             <button id="copyBtn" type="button">Copy Summary</button>
             <button id="resetBtn" type="button">Reset to Defaults</button>
+            <button id="backBtn" type="button" hidden>Bring Back Last Job</button>
             <span id="copyMsg" role="status" class="small" style="align-self: center; color: #c9cfd0"></span>
           </div>
         </div>
@@ -262,13 +272,13 @@
                 <label for="est_use">Facility use</label><select id="est_use"></select>
               </div>
               <div class="f2">
-                <div class="fld"><label for="est_n" id="est_nl">Bedrooms</label><input id="est_n" type="number" min="0" step="1" /></div>
-                <div class="fld"><label for="est_gpd" id="est_gl">GPD per bedroom</label><input id="est_gpd" type="number" min="0" step="1" /></div>
+                <div class="fld"><label for="est_n" id="est_nl">Bedrooms</label><input id="est_n" type="text" inputmode="decimal" /></div>
+                <div class="fld"><label for="est_gpd" id="est_gl">GPD per bedroom</label><input id="est_gpd" type="text" inputmode="decimal" data-unit="GPD" /></div>
               </div>
               <p class="estcalc" id="estcalc"></p>
             </div>
             <div class="fld">
-              <label for="flow">Design flow <span class="u">GPD</span></label><input id="flow" type="number" min="0" step="1" />
+              <label for="flow">Design flow <span class="u">GPD</span></label><input id="flow" type="text" inputmode="decimal" data-unit="GPD" />
             </div>
             <p class="small mute" style="margin: 10px 0 0">Estimating rates are typical values. Check your local code.</p>
           </div>
@@ -280,17 +290,17 @@
               <label><input type="radio" name="src" id="src_lab" value="lab" /> Sampled</label><label><input type="radio" name="src" id="src_typ" value="typ" /> Typical for application</label>
             </div>
             <div class="f2">
-              <div class="fld"><label for="alk">Influent alkalinity <span class="u">mg/L as CaCO₃</span></label><input id="alk" type="number" min="0" step="1" /></div>
+              <div class="fld"><label for="alk">Influent alkalinity <span class="u">mg/L as CaCO₃</span></label><input id="alk" type="text" inputmode="decimal" data-unit="mg/L" /></div>
             </div>
             <div class="scroll" style="margin-top: 14px">
               <table class="inf">
                 <thead><tr><th>Parameter</th><th class="r">Influent, mg/L</th><th class="r">Effluent target, mg/L</th></tr></thead>
                 <tbody>
-                  <tr><td>BOD₅</td><td><input id="bod_in" type="number" min="0" aria-label="BOD₅ influent, mg/L" /></td><td><input id="bod_out" type="number" min="0" aria-label="BOD₅ effluent target, mg/L" /></td></tr>
-                  <tr><td>TSS</td><td><input id="tss_in" type="number" min="0" aria-label="TSS influent, mg/L" /></td><td><input id="tss_out" type="number" min="0" aria-label="TSS effluent target, mg/L" /></td></tr>
-                  <tr><td>FOG</td><td><input id="fog_in" type="number" min="0" aria-label="FOG influent, mg/L" /></td><td><input id="fog_out" type="number" min="0" aria-label="FOG effluent target, mg/L" /></td></tr>
-                  <tr id="row_tkn"><td>TKN</td><td><input id="tkn_in" type="number" min="0" aria-label="TKN influent, mg/L" /></td><td><input id="tkn_out" type="number" min="0" aria-label="TKN effluent target, mg/L" /></td></tr>
-                  <tr id="row_tn"><td>Total N (TN)</td><td class="r num mute" id="tn_in_show"></td><td><input id="tn_out" type="number" min="0" aria-label="Total N effluent target, mg/L" /></td></tr>
+                  <tr><td>BOD₅</td><td><input id="bod_in" type="text" inputmode="decimal" data-unit="mg/L" aria-label="BOD₅ influent, mg/L" /></td><td><input id="bod_out" type="text" inputmode="decimal" data-unit="mg/L" aria-label="BOD₅ effluent target, mg/L" /></td></tr>
+                  <tr><td>TSS</td><td><input id="tss_in" type="text" inputmode="decimal" data-unit="mg/L" aria-label="TSS influent, mg/L" /></td><td><input id="tss_out" type="text" inputmode="decimal" data-unit="mg/L" aria-label="TSS effluent target, mg/L" /></td></tr>
+                  <tr><td>FOG</td><td><input id="fog_in" type="text" inputmode="decimal" data-unit="mg/L" aria-label="FOG influent, mg/L" /></td><td><input id="fog_out" type="text" inputmode="decimal" data-unit="mg/L" aria-label="FOG effluent target, mg/L" /></td></tr>
+                  <tr id="row_tkn"><td>TKN</td><td><input id="tkn_in" type="text" inputmode="decimal" data-unit="mg/L" aria-label="TKN influent, mg/L" /></td><td><input id="tkn_out" type="text" inputmode="decimal" data-unit="mg/L" aria-label="TKN effluent target, mg/L" /></td></tr>
+                  <tr id="row_tn"><td>Total N (TN)</td><td class="r num mute" id="tn_in_show"></td><td><input id="tn_out" type="text" inputmode="decimal" data-unit="mg/L" aria-label="Total N effluent target, mg/L" /></td></tr>
                 </tbody>
               </table>
             </div>
@@ -304,8 +314,8 @@
             <h2>SludgeHammer Models</h2>
             <div class="f2">
               <div class="fld" style="grid-column: 1/-1"><label for="model">ABG model</label><select id="model"></select></div>
-              <div class="fld"><label for="depthIn">Tank depth <span class="u">in</span></label><input id="depthIn" type="number" min="0" step="1" /></div>
-              <div class="fld"><label for="res">Oxygen design reserve <span class="u">%</span></label><input id="res" type="number" min="0" step="1" /></div>
+              <div class="fld"><label for="depthIn">Tank depth <span class="u">in</span></label><input id="depthIn" type="text" inputmode="decimal" data-unit="in" /></div>
+              <div class="fld"><label for="res">Oxygen design reserve <span class="u">%</span></label><input id="res" type="text" inputmode="decimal" data-unit="%" /></div>
             </div>
             <p class="estcalc" id="subcalc" style="margin: 10px 0 0"></p>
             <p class="small mute" style="margin: 6px 0 0">
@@ -319,8 +329,8 @@
             <p class="small mute" id="fognote" style="margin: 6px 0 0"></p>
             <div class="gi" id="gibox">
               <div class="f2" style="margin-top: 12px">
-                <div class="fld"><label for="gi_hours">Hours of operation per day</label><input id="gi_hours" type="number" min="1" max="24" step="1" /></div>
-                <div class="fld"><label for="gi_pump">Pump-out interval <span class="u">days</span></label><input id="gi_pump" type="number" min="1" step="1" /></div>
+                <div class="fld"><label for="gi_hours">Hours of operation per day</label><input id="gi_hours" type="text" inputmode="decimal" data-unit="h" /></div>
+                <div class="fld"><label for="gi_pump">Pump-out interval <span class="u">days</span></label><input id="gi_pump" type="text" inputmode="decimal" data-unit="days" /></div>
               </div>
               <p class="small mute" id="ginote" style="margin: 10px 0 0">
                 Keeps fats, oils and grease out of the treatment zone. Sized for peak-hour retention or grease storage between pump-outs, whichever is larger. Recommended when influent FOG is above the trigger level in Design Settings.
@@ -366,7 +376,8 @@
             <div><b id="r_hrt">0</b><span>Total retention time, h</span></div>
           </div>
         </div>
-        <p class="small mute" id="checkedNote" style="margin: 10px 0 0"></p>
+        <p class="small mute" id="basisNote" style="margin: 10px 0 0"></p>
+        <p class="small mute" id="checkedNote" style="margin: 4px 0 0"></p>
 
         <div class="sec2" id="train-sec">
           <h2 class="st">Treatment Train<small>From inlet to discharge</small></h2>
@@ -450,10 +461,11 @@
       </div>
     </footer>
 
-    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.4.0"></script>
-    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.4.0"></script>
-    <script src="js/sh-site.js?v=2.4.0"></script>
-    <script src="js/calc.js?v=2.4.0"></script>
-    <script src="js/design.js?v=2.4.0"></script>
+    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.5.0"></script>
+    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.5.0"></script>
+    <script src="js/sh-site.js?v=2.5.0"></script>
+    <script src="js/calc.js?v=2.5.0"></script>
+    <script src="js/design.js?v=2.5.0"></script>
+    <div class="toast" id="toast" role="status" hidden></div>
   </body>
 </html>
