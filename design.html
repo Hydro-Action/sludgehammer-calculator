@@ -29,8 +29,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SludgeHammer® Design Calculator</title>
     <!-- ?v= must match VERSION in js/calc.js (the test suite checks this) -->
-    <link rel="stylesheet" href="fonts/fonts.css?v=2.6.0" />
-    <link rel="stylesheet" href="css/sh-site.css?v=2.6.0" />
+    <link rel="stylesheet" href="fonts/fonts.css?v=3.0.0" />
+    <link rel="stylesheet" href="css/sh-site.css?v=3.0.0" />
     <style>
       /* SludgeHammer engineering worksheet: white header with logo, black band, orange highlights.
          Colors: white / #111 ink / SludgeHammer orange #F7982A / slate #4B5557; dark mode charcoal.
@@ -138,7 +138,7 @@
       .res .mute, .res .figs span { color: #c9cfd0; }
       .res .status[data-s="ok"] { color: #3ccf8e; }
       .res .status[data-s="warn"] { color: var(--acc); }
-      .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; border-left: 1px solid #3a3f40; padding-left: 28px; }
+      .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; border-left: 1px solid #3a3f40; padding-left: 28px; }
       .figs b { display: block; font-size: 26px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
       .figs span { font-size: 13px; color: var(--mute); }
       .status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 500; border: 1px solid currentColor; }
@@ -209,6 +209,14 @@
         .zc:not(:last-child)::after { left: 16px; top: 34px; }
         .ztot { margin-left: 0; }
         .sbar a { display: none; }
+        /* Each zone becomes its own block, with the column names from data-l */
+        .zvt thead { display: none; }
+        .zvt tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+        .zvt td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; padding: 3px 0; }
+        .zvt td:first-child { font-weight: 500; }
+        .zvt td[data-l]::before { content: attr(data-l); font-size: 13px; font-weight: 400; color: var(--mute); }
+        .zvt td:has(.boxmsg) { flex-wrap: wrap; }
+        .zvt td .boxmsg { flex-basis: 100%; }
       }
     </style>
   </head>
@@ -313,13 +321,14 @@
           <div class="panel">
             <h2>SludgeHammer Models</h2>
             <div class="f2">
-              <div class="fld" style="grid-column: 1/-1"><label for="model">ABG model</label><select id="model"></select></div>
-              <div class="fld"><label for="depthIn">Tank depth <span class="u">in</span></label><input id="depthIn" type="text" inputmode="decimal" data-unit="in" /></div>
+              <div class="fld"><label for="model">ABG model</label><select id="model"></select></div>
+              <div class="fld"><label for="air">Air source</label><select id="air"></select></div>
+              <div class="fld"><label for="depthIn">Liquid depth <span class="u">in</span></label><input id="depthIn" type="text" inputmode="decimal" data-unit="in" /></div>
               <div class="fld"><label for="res">Oxygen design reserve <span class="u">%</span></label><input id="res" type="text" inputmode="decimal" data-unit="%" /></div>
             </div>
             <p class="estcalc" id="subcalc" style="margin: 10px 0 0"></p>
             <p class="small mute" style="margin: 6px 0 0">
-              Each Aerobic Bacterial Generator (ABG) supplies the air and grows the bacteria that treat the wastewater. Airflow is delivered air at operating pressure.
+              Each Aerobic Bacterial Generator (ABG) supplies the air and grows the bacteria that treat the wastewater. The blower gives less air in a deeper tank, so its airflow is read from HiBlow's curve at the operating pressure.
             </p>
           </div>
 
@@ -374,6 +383,8 @@
             <div><b id="r_lpm">0</b><span>Supplied airflow, CFM</span></div>
             <div><b id="r_vol">0</b><span>Total system volume, gal</span></div>
             <div><b id="r_hrt">0</b><span>Total retention time, h</span></div>
+            <div><b id="r_shh">0</b><span>Treatment zone retention, h</span></div>
+            <div><b id="r_psi">0</b><span>Air pressure at the blower, psi</span></div>
           </div>
         </div>
         <p class="small mute" id="basisNote" style="margin: 10px 0 0"></p>
@@ -422,7 +433,7 @@
             <h2>SludgeHammer ABG Models</h2>
             <div class="scroll">
               <table class="models">
-                <thead><tr><th>Model</th><th>Air source</th><th class="r">Rated airflow, L/min</th><th class="r">Treatment zone per unit, gal</th><th class="r">Minimum depth of tank, in</th><th class="r">Diffuser height off floor, in</th><th></th></tr></thead>
+                <thead><tr><th>Model</th><th>Air source</th><th class="r">Airflow at this depth, L/min</th><th class="r">Treatment zone per unit, gal</th><th class="r">Minimum liquid depth, in</th><th class="r">Diffuser height off floor, in</th><th></th></tr></thead>
                 <tbody id="models"></tbody>
               </table>
             </div>
@@ -452,20 +463,22 @@
         <div class="src">
           <p><b>Aeration:</b> D. Wickham, SludgeHammer aeration data. SOTE 2.5% per foot of submersion and 0.01694 lb O₂ per ft³ of air. The airflow is corrected by α only. It isn't corrected for dissolved oxygen in the tank, β or water temperature, and those corrections usually raise the airflow needed.</p>
           <p><b>Wastewater correction:</b> A. Blodig, <i>Design of High Strength Waste Treatment Systems for Food Service Facilities</i>. α = 0.40, used for all applications.</p>
-          <p><b>Oxygen demand and loading:</b> extended aeration design standards. 1.5 lb O₂/lb BOD₅ applied to the treatment zone after 25% septic tank removal, 4.6 lb O₂/lb TKN removed, 15 lb BOD₅/1,000 ft³·day and 24 h minimum retention. Design flow and loads are peak daily values.</p>
-          <p><b>Grease interceptor:</b> 2.5 h is the commercial kitchen retention time in the older UPC Appendix H formula. This calculator doesn't use that formula's flow per meal or storage factor. It sizes storage for pump-out at 25% of volume. The 2021 and 2024 UPC use Table 1014.3.6, so check which method your local code requires.</p>
-          <p><b>Limitations:</b> Assumes buried tanks with wastewater at or above 50 °F. Airflow is the compressor's delivered rate at operating pressure. Confirm mixing, solids handling and local code requirements before final design.</p>
+          <p><b>Oxygen demand and loading:</b> Ten States Standards (2014) sections 92.31 and 92.331, extended aeration. <span id="srcLoad"></span> Design flow and loads are daily averages. A septic tank smaller than its recommended volume gets a smaller share of the BOD₅ removal, in proportion to its volume.</p>
+          <p><b>Blower airflow:</b> HiBlow USA performance curve sheets, 60 Hz. The points were read from the published graphs and are approximate, and HiBlow describes the curves as typical values. The pressure is 0.0361 psi per inch of diffuser submersion plus <span id="srcLoss"></span> for the air line and diffuser. Raise that loss in Design Settings for a long or small air line. 50 Hz power isn't covered.</p>
+          <p><b>Grease interceptor:</b> 2.5 h is the commercial kitchen retention time in the older UPC Appendix H formula. This calculator doesn't use that formula's flow per meal or storage factor. It sizes storage for pump-out at <span id="srcGi"></span> of volume. The 2021 and 2024 UPC use Table 1014.3.6, so check which method your local code requires.</p>
+          <p><b>Limitations:</b> Assumes buried tanks with wastewater at or above 50 °F. The final clarifier is sized by retention. Its overflow rate assumes the same liquid depth as the treatment zone. Ten States Standards section 72.232 limits it to 1,000 GPD/ft² at the peak hourly flow, which isn't entered here, so compare the peak flow yourself. Solids loading isn't checked. Confirm mixing, solids handling and local code requirements before final design.</p>
         </div>
         <p class="fine" id="privacy"><b>Privacy:</b> What you enter is saved only in this browser. The calculator doesn't send it anywhere, and it doesn't use cookies or tracking. The online version is hosted by GitHub, which logs visitor IP addresses.</p>
         <p class="fine">© 2026 SludgeHammer Group, Ltd., a subsidiary of AK Industries. SludgeHammer® is a registered trademark. sludgehammer.net. <span id="appVer"></span></p>
       </div>
     </footer>
 
-    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=2.6.0"></script>
-    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=2.6.0"></script>
-    <script src="js/sh-site.js?v=2.6.0"></script>
-    <script src="js/calc.js?v=2.6.0"></script>
-    <script src="js/design.js?v=2.6.0"></script>
+    <script src="js/vendor/jspdf-4.2.1.umd.min.js?v=3.0.0"></script>
+    <script src="js/vendor/jspdf-autotable-5.0.9.min.js?v=3.0.0"></script>
+    <script src="js/sh-site.js?v=3.0.0"></script>
+    <script src="js/calc.js?v=3.0.0"></script>
+    <script src="js/blower-data.js?v=3.0.0"></script>
+    <script src="js/design.js?v=3.0.0"></script>
     <div class="toast" id="toast" role="status" hidden></div>
   </body>
 </html>

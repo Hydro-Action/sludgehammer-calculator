@@ -696,7 +696,7 @@
     const tick = (id, on) => { if ($(id).checked !== on && !$(id).disabled) $(id).click(); };
     const num = t => parseFloat(String(t).replace(/,/g, ''));
     const LB = 8.34e-6, GAL = 7.48052, up = v => Math.ceil(v / 10 - 1e-9) * 10;
-    const start = { flow: 1500, bod_in: 500, bod_out: 60, tss_in: 300, tss_out: 60, fog_in: 150, fog_out: 25, tkn_in: 60, tkn_out: 10, tn_out: 20, alk: 400, depthIn: 60, res: 10, gi_hours: 12, gi_pump: 90 };
+    const start = { flow: 1500, bod_in: 500, bod_out: 60, tss_in: 300, tss_out: 60, fog_in: 150, fog_out: 25, tkn_in: 60, tkn_out: 10, tn_out: '', alk: 400, depthIn: 60, res: 10, gi_hours: 12, gi_pump: 90 };
     const reset = () => {
       tick('den', false); tick('nit', true); tick('fogon', true);
       Object.keys(start).forEach(k => set(k, start[k]));
@@ -706,12 +706,12 @@
     // A fresh page marks the starting example values, and the first PDF click names them instead of building it.
     // Hidden boxes (Bedrooms, while the flow is known) stay marked until they're used, so they aren't counted.
     const exCount = () => [...d.querySelectorAll('input.ex, select.ex')].filter(e => !e.disabled && !e.closest('[hidden]')).length;
-    check(exCount() === 16 && !$('exNote').hidden && /^16 values/.test($('exNoteText').textContent), 'design examples', `a fresh page marks ${exCount()} example values: "${$('exNoteText').textContent}"`);
+    check(exCount() === 15 && !$('exNote').hidden && /^15 values/.test($('exNoteText').textContent), 'design examples', `a fresh page marks ${exCount()} example values: "${$('exNoteText').textContent}"`);
     $('copyMsg').textContent = '';
     $('pdfBtn').click();
     check(/^Still the starting example: Application, Design flow/.test($('copyMsg').textContent), 'design examples', `the first PDF click says "${$('copyMsg').textContent}"`);
     set('flow', 1600);
-    check(!$('flow').classList.contains('ex') && exCount() === 15, 'design examples', 'a changed value is still marked as an example');
+    check(!$('flow').classList.contains('ex') && exCount() === 14, 'design examples', 'a changed value is still marked as an example');
     set('flow', 1500);
     $('exOk').click();
     check(exCount() === 0 && $('exNote').hidden, 'design examples', '"These values are right" leaves values marked');
@@ -738,8 +738,9 @@
     const shown = () => ['r_n', 'r_cfm', 'r_lpm', 'r_vol', 'r_hrt', 'ztot'].map(id => $(id).textContent);
     const under = id => { const h = $(id).closest('.fld, td, .ci'), m = h && h.querySelector('.boxmsg'); return m ? m.textContent : ''; };
     const good = shown().join();
-    for (const [id, bads, msg] of [['flow', ['', '0', '1,5', '1500 psi'], /design flow/i], ['bod_in', [''], /influent BOD/], ['res', [''], /reserve/], ['depthIn', ['', '5'], /[Tt]ank depth/],
-      ['gi_hours', ['', '30'], /hours of operation/], ['m_cl0', [''], /diffuser height/], ['m_q0', [''], /airflow/], ['m_v0', [''], /gallons per unit/], ['m_di0', [''], /minimum tank depth/],
+    for (const [id, bads, msg] of [['flow', ['', '0', '1,5', '1500 psi'], /design flow/i], ['bod_in', [''], /influent BOD/], ['res', [''], /reserve/], ['depthIn', ['', '5', '96'], /[Ll]iquid depth/],
+      ['tss_in', [''], /influent TSS/], ['alk', [''], /influent alkalinity/], ['c_loss', [''], /pressure loss/],
+      ['gi_hours', ['', '30'], /hours of operation/], ['m_cl0', [''], /diffuser height/], ['m_v0', [''], /gallons per unit/], ['m_di0', [''], /minimum liquid depth/],
       ['c_ststr', [''], /Septic tank BOD/], ['c_gifrac', ['', '0'], /Pump-out/], ['c_hrt', [''], /minimum retention"/]]) {
       const was = $(id).value;
       for (const v of bads) {
@@ -748,7 +749,8 @@
         check(under(id) === '', 'design blank', `${id} = "${v}" shows a message while typing`);
         leave(id);
         check(shown().every(t => t === '–') && $('r_status').textContent === 'Check inputs', 'design blank', `${id} = "${v}" shows ${shown().join(', ')}`);
-        check(msg.test(under(id)) && $(id).hasAttribute('aria-invalid'), 'design blank', `${id} = "${v}" has "${under(id)}" under the box`);
+        const box = v === '96' ? 'air' : id; // too deep for the blower, so the message is under the air source
+        check(msg.test(under(box)) && $(box).hasAttribute('aria-invalid'), 'design blank', `${id} = "${v}" has "${under(box)}" under the box`);
         check(!/\d/.test($('train').textContent + $('effl').textContent + $('calc').textContent), 'design blank', `${id} = "${v}" still shows detail numbers`);
         set(id, was);
         check(shown().join() === good && under(id) === '' && !$(id).hasAttribute('aria-invalid'), 'design blank', `${id} does not come back after "${v}"`);
@@ -781,20 +783,71 @@
         set('zv_' + k, 0); check(n('r_vol') === vol0 - v && near(n('r_cfm'), cfm(0.75)) && row(k) === 'Removed', w, `removing ${k} gives ${shown().join(', ')}`);
         set('zv_' + k, '');
       }
-      tick('den', true); tick('combine', true);
+      set('tn_out', 20); tick('den', true); tick('combine', true);
       const tn = () => num((($('effl').textContent.match(/Predicted ([\d.]+)/) || [])[1]) || 0);
       check(tn() === 0 && /Met by denitrification/.test($('effl').textContent), w, 'the TN target should be met with the anoxic zone');
       set('zv_pa', 0);
-      const made = 50 - (500 - 60) * 0.05;
+      const made = 50 - (500 - 60) * 0.05, made75 = 50 - (375 - 60) * 0.05; // nitrate made without and with the septic tank
       check(near(tn(), 10 + made) && /Needs denitrification/.test($('effl').textContent), w, `TN without the anoxic zone is ${tn()}, expected ${10 + made}`);
-      check(near(n('r_cfm'), cfm(1)) && row('pa') === 'Removed' && !/N to new biomass/.test($('calc').textContent), w, `removing the primary/anoxic zone gives ${shown().join(', ')}`);
+      check(near(n('r_cfm'), cfm(1)) && row('pa') === 'Removed' && !/Nitrate denitrified/.test($('calc').textContent), w, `removing the primary/anoxic zone gives ${shown().join(', ')}`);
       set('zv_pa', ''); tick('combine', false);
       set('zv_anox', 0);
-      check(near(tn(), 10 + made) && near(n('r_cfm'), cfm(0.75)) && row('anox') === 'Removed' && row('pri') === 'Recommended', w, 'removing only the anoxic zone changed the wrong things');
-      set('zv_anox', ''); tick('combine', true); tick('den', false); tick('nit', true);
+      check(near(tn(), 10 + made75) && near(n('r_cfm'), cfm(0.75)) && row('anox') === 'Removed' && row('pri') === 'Recommended', w, 'removing only the anoxic zone changed the wrong things');
+      set('zv_anox', ''); tick('combine', true); tick('den', false); tick('nit', true); set('tn_out', '');
+      // An undersized zone only counts for what its volume does
+      for (const v of [1, 375, 750, 1499, 1500, 3000]) {
+        set('zv_pri', v);
+        const left = 1 - 0.25 * Math.min(1, v / 1500);
+        check(near(n('r_cfm'), cfm(left)), w, `a ${v} gal septic tank gives ${n('r_cfm')} CFM, expected ${cfm(left).toFixed(2)}`);
+      }
+      set('zv_pri', '');
+      set('tn_out', 20); tick('den', true); tick('combine', false);
+      const pred = () => num($('train').textContent.match(/Predicted effluent TN([\d.]+)/)[1]);
+      for (const v of [50, 100, 300, 1000]) {
+        set('zv_anox', v);
+        const got = Math.min(made75 - 10, v / GAL / 1000 * 5 / (1500 * LB));
+        check(Math.abs(pred() - (10 + made75 - got)) < 0.0501, w, `a ${v} gal anoxic zone predicts ${pred()} mg/L TN, expected ${(10 + made75 - got).toFixed(2)}`);
+        check(got < made75 - 10 - 0.05 ? /too small/.test($('effl').textContent) && !/Met by/.test($('effl').textContent) && $('r_status').textContent === 'Check the design notes' : /Met by denitrification/.test($('effl').textContent), w, `a ${v} gal anoxic zone shows "${$('effl').textContent}"`);
+      }
+      check(/Carbon needed \/ available[\d.]+ \/ 4\.69/.test($('train').textContent), w, 'a separate anoxic zone should have the BOD left after the septic tank');
+      set('zv_anox', ''); tick('combine', true);
+      check(/Carbon needed \/ available[\d.]+ \/ 6\.26/.test($('train').textContent), w, 'a combined tank should have all the influent BOD');
+      set('tn_out', ''); check(/total N target/.test(under('tn_out')), w, 'denitrification runs with no TN target');
+      tick('den', false); tick('nit', true);
+      set('zv_sh', 500); check($('r_status').textContent === 'Check the design notes' && !/Spare/.test($('sbar').textContent), w, 'an overloaded treatment zone still shows as fine'); set('zv_sh', '');
+      set('zv_clar', 30); check(/overflow rate/.test(notesText()), w, 'a clarifier over 1,000 GPD/ft² raises no note'); set('zv_clar', '');
+      check(/Overflow rate at design flow224 GPD/.test(train()), w, 'the overflow rate of the 250 gal clarifier at 5 ft should be 224'); // 1500 / (250 / 7.48 / 5)
       set('zv_sh', 0); check(shown().every(t => t === '–') && /can't be removed/.test(under('zv_sh')), w, 'the treatment zone can be removed'); set('zv_sh', '');
       set('zv_clar', -5); check(shown().every(t => t === '–') && /below 0/.test(under('zv_clar')), w, 'a negative volume is accepted'); set('zv_clar', '');
       check(shown().join() === base, w, 'the design does not come back after the zones are put back');
+    }
+
+    // Blower airflow at depth. The points here were read off the published graphs again, apart from js/blower-data.js.
+    {
+      const w = 'design blower', B = win.HiBlow, at = (id, kPa) => B.blowerFlow(B.BLOWERS.find(b => b.id === id), kPa);
+      const pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new win.Event('change', { bubbles: true })); };
+      check(B.BLOWERS.length === 27 && new Set(B.BLOWERS.map(b => b.id)).size === 27, w, `${B.BLOWERS.length} blowers`);
+      for (const b of B.BLOWERS) {
+        const p = b.pts;
+        check(p.every((q, i) => !i || (q[0] > p[i - 1][0] && q[1] <= p[i - 1][1])), w, `${b.id}: the airflow rises with pressure or the points are out of order`);
+        check(Math.abs(p[p.length - 1][0] - b.max) < 1e-9 && p.every(q => q[1] > 0), w, `${b.id}: the curve doesn't end at the maximum pressure`);
+        check(Number.isNaN(B.blowerFlow(b, b.max + 0.01)) && B.blowerFlow(b, 0) === p[0][1], w, `${b.id}: airflow outside the curve`);
+        if (b.rated) check(Math.abs(at(b.id, b.rated[0]) / b.rated[1] - 1) < 0.1, w, `${b.id}: ${at(b.id, b.rated[0]).toFixed(1)} L/min at its rated pressure, HiBlow lists ${b.rated[1]}`);
+      }
+      reset();
+      // 52 in of water is 1.877 psi. With 0.5 psi of loss that's 2.377 psi or 16.39 kPa, and the HP-80 gives 74.6 L/min there.
+      check($('r_psi').textContent === '2.38' && $('m_qa0').textContent === '74.6', w, `at 60 in the page shows ${$('r_psi').textContent} psi and ${$('m_qa0').textContent} L/min`);
+      set('c_loss', 0); check($('r_psi').textContent === '1.88' && num($('m_qa0').textContent) > 82, w, 'the pressure loss setting does nothing'); set('c_loss', 0.5);
+      // The deepest tank for the HP-80: (25 kPa / 6.895 - 0.5) / 0.0361 + 8 = 94.6 in
+      set('depthIn', 94); check($('r_n').textContent !== '–', w, 'no result at 94 in');
+      set('depthIn', 95); check($('r_n').textContent === '–' && /maximum is 3\.63 psi/.test(notesText()), w, `95 in gives ${$('r_n').textContent}: ${notesText()}`);
+      pick('air', 'HP-120LL'); check($('r_n').textContent !== '–' && $('m_b0').value === 'HP-120LL', w, 'a stronger blower does not fix a deep tank');
+      set('depthIn', 60); pick('air', 'HP-40'); check(/coverage/.test(notesText()), w, 'no note for a small blower on the S-86');
+      pick('m_b0', ''); check(/Enter an airflow/.test(notesText()) && $('r_n').textContent === '–', w, 'a typed air source starts with an airflow');
+      set('m_s0', 'Shop <b>air</b>'); set('m_q0', 80);
+      check($('r_n').textContent === '4' && /No pressure curve for the Shop <b>air<\/b>/.test(notesText()) && !$('train').querySelector('dd b'), w, `a typed 80 L/min gives ${$('r_n').textContent} units: ${notesText()}`);
+      set('m_q0', ''); check(/Enter an airflow/.test(under('m_q0')), w, 'a blank airflow has no message');
+      pick('m_b0', 'HP-80'); check($('warns').children.length === 0 && $('air').value === 'HP-80', w, `going back to the HP-80 leaves "${notesText()}"`);
     }
 
     set('flow', 2200);
@@ -813,7 +866,7 @@
     $('exOk').click();
 
     const jobs = [];
-    for (const flow of [300, 1500, 9000]) for (const bod of [200, 500, 1200]) for (const depth of [45, 60, 96])
+    for (const flow of [300, 1500, 9000]) for (const bod of [200, 500, 1200]) for (const depth of [45, 60, 84])
       for (const [nit, den, combine] of [[false, false, true], [true, false, true], [true, true, true], [true, true, false]])
         for (const fog of [0, 90, 400]) jobs.push({ flow, bod, depth, nit, den, combine, fog, tkn: 40 + bod / 20, tn: flow === 300 ? 14 : 25, res: flow === 9000 ? 20 : 10 });
     for (const j of jobs) {
@@ -827,14 +880,17 @@
       const load = Q * j.bod * LB * 0.75;                                  // after 25% septic tank removal
       const o2 = (load * 1.5 + (j.nit ? (j.tkn - 10) * lb * 4.6 : 0)) * (1 + j.res / 100);
       const perCfm = 1440 * 0.01694 * ((j.depth - 8) / 12 * 0.025) * 0.4;  // S-86 diffuser is 8 in off the floor
-      const cfm = o2 / perCfm, unit = 80 / 28.3168466;
+      const cfm = o2 / perCfm;
+      // HP-80 between its points on the published curve, kPa and L/min
+      const kPa = ((j.depth - 8) * 0.0361 + 0.5) * 6.894757;
+      const unit = (kPa < 19.9 ? 86 - (kPa - 11.6) * 19.7 / 8.3 : 66.3 - (kPa - 19.9) * 11.2 / 5.1) / 28.3168466;
       const zone = up(Math.max(Q, load / 15 * 1000 * GAL));
       const floor = (zone / GAL / (j.depth / 12)) / (1000 / GAL / 5);
       const count = Math.max(Math.ceil(cfm / unit - 1e-9), Math.ceil(floor - 1e-9), 1);
       const gi = j.fog > 100 ? up(Math.max(Q / 12 * 2.5, Q * j.fog * LB * 0.9 * 90 / 7.6 / 0.25, 750)) : 0;
       let front = up(Q), tnOut = null, ratio = null;
       if (j.den) {
-        const bio = (j.bod - 60) * lb * 0.05, made = Math.max(0, (j.tkn - 10) * lb - bio) / lb;
+        const bio = Math.max(0, j.bod * 0.75 - 60) * lb * 0.05, made = Math.max(0, (j.tkn - 10) * lb - bio) / lb;
         const tkn = Math.max(0, Math.min(10, j.tkn - bio / lb)), left = Math.min(made, j.tn - tkn);
         const anox = Math.max((made - left) * lb / 5 * 1000 * GAL, Q * 6 / 24);
         front = j.combine ? up(Math.max(Q, anox)) : up(Q) + up(anox);
@@ -846,7 +902,7 @@
       check(Math.abs(num($('r_lpm').textContent) - count * unit) < 0.0501, w, `supplied airflow ${$('r_lpm').textContent}`);
       check(num($('r_vol').textContent) === total, w, `total volume ${$('r_vol').textContent}, expected ${total}`);
       const spare = count * unit * perCfm - o2, st = $('r_status').textContent;
-      check(/^Spare oxygen/.test(st) && Math.abs(num(st.replace('Spare oxygen ', '')) - spare) < 0.0501, w, `status "${st}", expected ${spare.toFixed(2)} spare`);
+      check($('warns').children.length ? st === 'Check the design notes' || /^TN target is met/.test($('warns').textContent) : /^Spare oxygen/.test(st) && Math.abs(num(st.replace('Spare oxygen ', '')) - spare) < 0.0501, w, `status "${st}", expected ${spare.toFixed(2)} spare`);
       if (j.den) {
         const t = $('train').textContent;
         const shown = num((t.match(/GPM, ([\d.,]+)× flow/) || [])[1]);
@@ -859,11 +915,18 @@
     reset();
     check($('warns').children.length === 0, 'design notes', `the starting example shows "${notesText()}"`);
     check(d.body.textContent.includes(`Version ${C.VERSION}, released ${C.RELEASE_DATE}`), 'design version', 'the page does not show the version');
-    check(!/average flow|Oxygen demand met/.test(d.body.textContent), 'design wording', 'old wording is still on the page');
+    check(!/average flow|Oxygen demand met|[Tt]ank depth|Peak daily|peak daily/.test(d.body.textContent), 'design wording', 'old wording is still on the page');
     check([...$('effl').rows].slice(0, 4).every(r => r.cells[3].textContent === '90% or less'), 'design status', 'removal status should read "90% or less"');
 
+    set('tn_out', 20);
+    check(/Total N is predicted at 44\.2 mg\/L/.test(notesText()) && $('r_status').textContent === 'Check the design notes', 'design notes', `a missed TN target shows "${notesText()}"`); // 10 + 50 - 315 x 0.05
+    set('tn_out', '');
+    set('zv_pri', 0); check(/after 0% septic tank removal/.test($('srcLoad').textContent), 'design sources', $('srcLoad').textContent); set('zv_pri', '');
+    set('c_ststr', 30); check(/after 30% septic tank removal/.test($('srcLoad').textContent), 'design sources', $('srcLoad').textContent); set('c_ststr', 25);
+    check($('r_shh').textContent === '37.4' && $('r_hrt').textContent === '77.4', 'design retention', `${$('r_shh').textContent} h of ${$('r_hrt').textContent} h`); // 2,340 and 4,840 gal at 1,500 GPD
+
     // Missing inputs stop the PDF. The message names the first one.
-    for (const [id, v, msg] of [['flow', '', /design flow/], ['flow', '0', /design flow/], ['bod_in', '', /influent BOD/], ['tkn_in', '', /influent TKN/], ['fog_in', '', /influent FOG/], ['depthIn', '', /[Tt]ank depth/], ['depthIn', '20', /minimum of 36 in/], ['gi_hours', '0', /hours of operation/], ['gi_pump', '', /pump-out/]]) {
+    for (const [id, v, msg] of [['flow', '', /design flow/], ['flow', '0', /design flow/], ['bod_in', '', /influent BOD/], ['tkn_in', '', /influent TKN/], ['fog_in', '', /influent FOG/], ['tss_in', '', /influent TSS/], ['alk', '', /influent alkalinity/], ['depthIn', '', /[Ll]iquid depth/], ['depthIn', '20', /minimum of 36 in/], ['gi_hours', '0', /hours of operation/], ['gi_pump', '', /pump-out/]]) {
       reset(); set(id, v);
       $('copyMsg').textContent = '';
       $('pdfBtn').click();
@@ -875,7 +938,7 @@
     }
 
     // Unusual entries raise a note and change the status. The design still runs.
-    for (const [id, v, msg] of [['flow', 20, 'design flow'], ['flow', 1e12, 'design flow'], ['bod_in', 9000, 'influent BOD₅'], ['tss_in', 6000, 'influent TSS'], ['fog_in', 3000, 'influent FOG'], ['tkn_in', 900, 'influent TKN'], ['alk', 4000, 'influent alkalinity'], ['depthIn', 1e6, 'tank depth'], ['res', 500, 'oxygen design reserve'], ['gi_pump', 900, 'pump-out interval'], ['bod_out', 5000, 'BOD₅ target'], ['tkn_out', 100, 'TKN target']]) {
+    for (const [id, v, msg] of [['flow', 20, 'design flow'], ['flow', 1e12, 'design flow'], ['bod_in', 9000, 'influent BOD₅'], ['tss_in', 6000, 'influent TSS'], ['fog_in', 3000, 'influent FOG'], ['tkn_in', 900, 'influent TKN'], ['alk', 4000, 'influent alkalinity'],  ['res', 500, 'oxygen design reserve'], ['gi_pump', 900, 'pump-out interval'], ['bod_out', 5000, 'BOD₅ target'], ['tkn_out', 100, 'TKN target']]) {
       reset(); set(id, v);
       check(notesText().includes('Check the') && notesText().includes(msg), 'design range', `${id} = ${v} raises no note`);
       check($('r_status').textContent === 'Check the design notes', 'design range', `${id} = ${v} shows "${$('r_status').textContent}"`);

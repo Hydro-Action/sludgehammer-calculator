@@ -12,8 +12,8 @@
   // ---------------------------------------------------------------- version
   // Change both on every release and add an entry to CHANGELOG.md. The version is printed on every report so a
   // sealed report can be traced to the calculator release that produced it.
-  const VERSION = '2.6.0';
-  const RELEASE_DATE = '2026-12-22';
+  const VERSION = '3.0.0';
+  const RELEASE_DATE = '2026-12-23';
   // What the results have been checked against so far (tests/reference-cases.js). Shown on the screen and the
   // report. Update it when outside cases are added.
   const CHECKED_NOTE = 'Results checked so far against three hand calculations: friction in a straight pipe run, one LPD orifice, and a sewer main tie-in. Fittings, multi-lateral networks, drip, spray, and outfalls have not been checked against an outside answer yet.';

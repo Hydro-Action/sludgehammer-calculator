@@ -33,7 +33,7 @@
     fog_out: 25,
     tkn_in: 60,
     tkn_out: 10,
-    tn_out: 20,
+    tn_out: "", // no target unless the permit has one
     nit: true,
     den: false,
     fogon: true,
@@ -42,35 +42,37 @@
     sub: 60,
     alpha: 0.4,
     res: 10,
-    models: [{ n: "S-86", s: "HiBlow HP-80", q: 80, v: 1000, di: 36, cl: 8 }],
-    cver: 4,
+    // Each model's air source is a HiBlow blower (b, airflow from js/blower-data.js) or a typed name (s) and airflow (q)
+    models: [{ n: "S-86", b: "HP-80", s: "", q: "", v: 1000, di: 36, cl: 8 }],
+    cver: 5,
     c: {
       sote: 2.5, o2air: 0.01694, ofac: 1.5, nox: 4.6, nbio: 0.05, alkn: 7.14, alkmin: 50, yld: 0.5, solids: 3,
       hrt: 24, olr: 15, fogpre: 100, dref: 5, cscale: 0, giret: 2.5, gicap: 90, gidens: 7.6, gifrac: 25,
-      cn: 4, dnr: 5, rmax: 4, o2cr: 2.86, alkr: 3.57, hpri: 24, hanox: 6, hclar: 4, gimin: 750, ststr: 25, alkcr: 50,
+      cn: 4, dnr: 5, rmax: 4, o2cr: 2.86, alkr: 3.57, hpri: 24, hanox: 6, hclar: 4, gimin: 750, ststr: 25, alkcr: 50, loss: 0.5, sor: 1000,
     },
   };
   // Design settings the user can change (Reference > Design Settings)
   const CDEF = [
     ["hrt", "SludgeHammer Treatment Zone minimum retention", "h", "Zone sizing"],
     ["hpri", "Primary settling retention", "h", "Zone sizing"],
-    ["ststr", "Septic tank BOD₅ removal", "% of influent BOD₅", "Treatment zone loading"],
+    ["ststr", "Septic tank BOD₅ removal at full retention", "% of influent BOD₅", "Treatment zone loading"],
     ["hanox", "Anoxic zone minimum retention", "h", "Zone sizing"],
     ["hclar", "Final clarifier retention", "h", "Zone sizing"],
     ["fogpre", "FOG level that triggers a grease interceptor", "mg/L", "Grease interceptor"],
     ["gimin", "Minimum grease interceptor size", "gal", "Grease interceptor"],
     ["gifrac", "Pump-out when grease and solids reach", "% of liquid volume", "Grease interceptor"],
     ["dnr", "Anoxic denitrification rate", "lb N/1,000 ft³·day", "Denitrification"],
+    ["loss", "Air line and diffuser pressure loss", "psi", "Blower airflow"],
   ];
   // Fixed values, shown read-only under Reference > Fixed Values
   const FIXED = [
-    ["ofac", "Carbonaceous oxygen demand", "lb O₂/lb BOD₅ applied", "Extended aeration standard"],
-    ["nox", "Nitrification oxygen demand", "lb O₂/lb TKN removed", "Extended aeration standard"],
-    ["olr", "Maximum organic loading", "lb BOD₅/1,000 ft³·day", "Extended aeration standard"],
+    ["ofac", "Carbonaceous oxygen demand", "lb O₂/lb BOD₅ applied", "Ten States Standards (2014) 92.331"],
+    ["nox", "Nitrification oxygen demand", "lb O₂/lb TKN removed", "Ten States Standards (2014) 92.331"],
+    ["olr", "Maximum organic loading", "lb BOD₅/1,000 ft³·day", "Ten States Standards (2014) 92.31"],
     ["sote", "SOTE per foot of submersion", "%/ft", "Wickham"],
     ["o2air", "Oxygen content of air", "lb O₂/ft³", "Wickham"],
     ["dref", "Reference depth for ABG floor coverage", "ft", "SludgeHammer rule, 1,000 gal at 5 ft"],
-    ["nbio", "Nitrogen to new biomass", "lb N/lb BOD removed", "Typical"],
+    ["nbio", "Nitrogen to new biomass", "lb N/lb BOD₅ removed in the treatment zone", "Typical"],
     ["alkn", "Alkalinity used by nitrification", "lb CaCO₃/lb N", "Stoichiometry"],
     ["alkmin", "Minimum residual alkalinity", "mg/L", "Typical"],
     ["cn", "Carbon needed for denitrification", "lb BOD/lb NO₃-N", "Typical"],
@@ -78,6 +80,7 @@
     ["o2cr", "Oxygen recovered by denitrification, not credited", "lb O₂/lb N", "Stoichiometry"],
     ["alkr", "Alkalinity recovered by denitrification", "lb CaCO₃/lb N", "Stoichiometry"],
     ["alkcr", "Share of denitrification alkalinity credited", "%", "Common design practice"],
+    ["sor", "Final clarifier surface overflow limit", "GPD/ft² at peak hourly flow", "Ten States Standards (2014) 72.232"],
     ["giret", "Grease interceptor hydraulic retention", "h at peak hourly flow", "Older UPC Appendix H, commercial kitchen"],
     ["gicap", "Grease interceptor FOG capture", "%", "Typical"],
     ["gidens", "Density of captured grease", "lb/gal", "Typical"],
@@ -92,7 +95,7 @@
     ["tss_in", "influent TSS", "mg/L", 0, 5000],
     ["fog_in", "influent FOG", "mg/L", 0, 2000],
     ["tkn_in", "influent TKN", "mg/L", 0, 500],
-    ["depthIn", "tank depth", "in", 0, 144],
+    ["depthIn", "liquid depth", "in", 0, 144],
     ["res", "oxygen design reserve", "%", 0, 100],
     ["gi_pump", "grease interceptor pump-out interval", "days", 0, 365],
   ];
@@ -130,7 +133,7 @@
   // says it's right. Any left in use are named before the PDF or summary goes out, and on both of them.
   const EX_KEYS = [
     "app", "flow", "est_n", "alk", "bod_in", "bod_out", "tss_in", "tss_out", "fog_in", "fog_out", "tkn_in", "tkn_out",
-    "tn_out", "model", "depthIn", "gi_hours", "gi_pump",
+    "model", "depthIn", "gi_hours", "gi_pump",
   ];
   // What the results have been checked against so far. Update it when an outside design is added to the tests.
   const CHECKED_NOTE = "These results have not been checked against an outside design yet.";
@@ -145,7 +148,12 @@
   };
   const K = 8.34e-6,
     LPCF = 28.3168466,
-    GPCF = 7.48052;
+    GPCF = 7.48052,
+    PSI_IN = 0.0361, // psi per inch of water
+    KPA = 6.894757; // kPa per psi
+  const { BLOWERS, blowerFlow } = window.HiBlow;
+  const blowerOf = (m) => BLOWERS.find((b) => b.id === m.b);
+  const airName = (m) => (m.b ? "HiBlow " + m.b : String(m.s || "").trim() || "other air source");
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -156,6 +164,7 @@
   // doesn't flash a message. Notes that clear go away right away.
   let typing = false;
   let shownNotes = [];
+  const isBlank = (v) => String(v ?? "").trim() === "";
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // ------------------------------------------------------------------
   // Saved inputs
@@ -189,13 +198,20 @@
         }
         // A 0 zone volume used to mean the recommended size. Now it removes the zone, so old zeros are cleared.
         if (!(o.cver >= 4)) for (const k of Object.keys(S.zv)) if (!(+S.zv[k] > 0)) delete S.zv[k];
-        S.cver = DEF.cver;
         for (const m of S.models) {
+          // Air sources used to be typed. A HiBlow model at its rated airflow now uses HiBlow's curve.
+          // Any other name or airflow is kept as typed.
+          if (!(o.cver >= 5)) {
+            const b = BLOWERS.find((x) => x.rated && +m.q === x.rated[1] && new RegExp(`\\b${x.id}A?\\b`, "i").test(m.s));
+            m.b = b ? b.id : "";
+            if (b) m.s = m.q = "";
+          }
           if (m.v === undefined) m.v = 1000;
           if (m.di === undefined) m.di = m.n === "S-86" || m.d === undefined || m.d === 4 ? 36 : m.d * 12;
           if (m.cl === undefined) m.cl = 8;
           delete m.d;
         }
+        S.cver = DEF.cver;
         if (o.depthIn === undefined && o.depth) S.depthIn = Math.round(o.depth * 12);
         // Saved before example marking: anything still at its starting value counts as an example
         S.ex = Array.isArray(o.ex) ? o.ex.filter((k) => EX_KEYS.includes(k)) : EX_KEYS.filter((k) => String(S[k]) === String(DEF[k]));
@@ -299,12 +315,31 @@
     if (S.model >= S.models.length) S.model = 0;
     $("model").innerHTML = S.models.map((m, i) => `<option value="${i}">${esc(m.n)}</option>`).join("");
     $("model").value = S.model;
+    const m0 = S.models[S.model];
+    $("air").innerHTML = airOptions(m0);
     $("models").innerHTML = S.models
-      .map(
-        (m, i) =>
-          `<tr><td><input id="m_n${i}" data-m="${i}" data-k="n" value="${esc(m.n)}" aria-label="Model name"></td><td><input id="m_s${i}" data-m="${i}" data-k="s" value="${esc(m.s)}" aria-label="Air source"></td><td><input id="m_q${i}" type="text" inputmode="decimal" data-m="${i}" data-k="q" data-unit="L/min" value="${m.q}" aria-label="Airflow L/min"></td><td><input id="m_v${i}" type="text" inputmode="decimal" data-m="${i}" data-k="v" data-unit="gal" value="${m.v}" aria-label="Treatment zone gallons per unit at reference depth"></td><td><input id="m_di${i}" type="text" inputmode="decimal" data-m="${i}" data-k="di" data-unit="in" value="${m.di}" aria-label="Minimum tank depth in"></td><td><input id="m_cl${i}" type="text" inputmode="decimal" data-m="${i}" data-k="cl" data-unit="in" value="${m.cl}" aria-label="Diffuser height off floor in"></td><td>${S.models.length > 1 ? `<button type="button" data-del="${i}" aria-label="Remove model">Remove</button>` : ""}</td></tr>`,
-      )
+      .map((m, i) => {
+        const num = (k, unit, label) =>
+          `<td><input id="m_${k}${i}" type="text" inputmode="decimal" data-m="${i}" data-k="${k}" data-unit="${unit}" value="${m[k]}" aria-label="${label}"></td>`;
+        const air = `<select id="m_b${i}" data-air="${i}" aria-label="Air source">${airOptions(m)}</select>${m.b ? "" : `<input id="m_s${i}" data-m="${i}" data-k="s" value="${esc(m.s)}" placeholder="Name" aria-label="Air source name" style="margin-top: 6px">`}`;
+        return `<tr><td><input id="m_n${i}" data-m="${i}" data-k="n" value="${esc(m.n)}" aria-label="Model name"></td><td>${air}</td>${
+          m.b ? `<td class="r num" id="m_qa${i}"></td>` : num("q", "L/min", "Airflow at operating pressure, L/min")
+        }${num("v", "gal", "Treatment zone gallons per unit at reference depth")}${num("di", "in", "Minimum liquid depth, in")}${num("cl", "in", "Diffuser height off floor, in")}<td>${S.models.length > 1 ? `<button type="button" data-del="${i}" aria-label="Remove model">Remove</button>` : ""}</td></tr>`;
+      })
       .join("");
+  }
+  function airOptions(m) {
+    return (
+      BLOWERS.map((b) => `<option value="${b.id}"${b.id === m.b ? " selected" : ""}>HiBlow ${b.id}</option>`).join("") +
+      `<option value=""${m.b ? "" : " selected"}>Other, type the airflow</option>`
+    );
+  }
+  // Air pressure at the blower for a model at the entered depth, and the airflow it gives there
+  function airAt(m) {
+    const sub = Math.max(0, (+S.depthIn || 0) - (+m.cl || 0)),
+      psi = sub * PSI_IN + (+S.c.loss || 0),
+      b = blowerOf(m);
+    return { psi, max: b ? b.max / KPA : NaN, lpm: b ? blowerFlow(b, psi * KPA) : +m.q > 0 ? +m.q : NaN };
   }
 
   // ------------------------------------------------------------------
@@ -341,7 +376,12 @@
     // Without the settling tank, none of that removal is counted
     const one = S.den && S.combine;
     r.priCut = isCut(one ? "pa" : "pri");
-    r.ststr = r.priCut ? 0 : Math.min(100, Math.max(0, +c.ststr || 0));
+    // An undersized tank gets the removal in proportion to its retention, so 6 h of the usual 24 h counts a quarter.
+    // Real settling removes most of its BOD early, so this errs low. Recirculation isn't counted against the retention.
+    const vSettle = (Q * c.hpri) / 24,
+      vFront = +S.zv[one ? "pa" : "pri"];
+    r.priShare = r.priCut ? 0 : vFront > 0 && vSettle > 0 ? Math.min(1, vFront / vSettle) : 1;
+    r.ststr = Math.min(100, Math.max(0, +c.ststr || 0)) * r.priShare;
     r.bodSH = r.bodIn * (1 - r.ststr / 100);
     // Denitrification needs its anoxic zone
     r.denOn = !!S.den && !isCut(one ? "pa" : "anox");
@@ -350,7 +390,9 @@
     // Nitrogen: N taken up by new biomass, N nitrified, effluent TKN,
     // and (if denitrifying) the recirculation needed to meet the TN target
     // using the anoxic recycle balance: NO3 out = NO3 produced / (1 + R)
-    r.nBio = r.bodRem * c.nbio;
+    // Only BOD removed in the treatment zone grows biomass there. The septic tank's share is already gone.
+    r.bodZone = Math.max(0, r.bodSH - r.bodOut);
+    r.nBio = r.bodZone * c.nbio;
     const nitOn = !!(S.nit || S.den);
     r.nitOn = nitOn;
     r.nOx = nitOn ? Math.max(0, r.tknRem - r.nBio) : 0;
@@ -375,13 +417,21 @@
     r.nDen = r.denOn && isFinite(r.R) ? (r.no3Prod - r.no3Eff) * QK : 0;
     r.recGpd = isFinite(r.R) ? r.R * Q : NaN;
     r.tnIn = r.tknIn;
-    r.tnPred = r.tknEff + r.no3Eff;
     r.carbReq = r.nDen * c.cn;
+    // In a combined tank the raw wastewater is the carbon source. A separate anoxic zone comes after the septic tank.
+    r.carbAv = one ? r.bodIn : r.bodSH;
     r.vAnoxRate = r.denOn && c.dnr > 0 ? (r.nDen / (c.dnr / 1000)) * GPCF : 0;
     r.vAnoxHrt = r.denOn ? (Q * c.hanox) / 24 : 0;
     r.vAnox = Math.max(r.vAnoxRate, r.vAnoxHrt);
-    r.o2cred = r.nDen * c.o2cr;
-    r.alkRec = QK > 0 ? (r.nDen * c.alkr) / QK : 0;
+    // An anoxic zone entered smaller than needed removes only what its volume can
+    const vAn = +S.zv[one ? "pa" : "anox"];
+    r.denCap = vAn > 0 ? (vAn / GPCF / 1000) * c.dnr : Infinity;
+    r.nDone = Math.min(r.nDen, r.denCap);
+    r.denShort = r.nDone < r.nDen - 1e-9;
+    if (r.denShort) r.no3Eff = r.no3Prod - r.nDone / QK;
+    r.tnPred = r.tknEff + r.no3Eff;
+    r.o2cred = r.nDone * c.o2cr;
+    r.alkRec = QK > 0 ? (r.nDone * c.alkr) / QK : 0;
     r.o2n = nitOn ? r.tknRem * c.nox : 0;
     r.o2base = r.o2c + r.o2n;
     r.o2res = r.o2base * (Math.max(0, +S.res || 0) / 100);
@@ -393,10 +443,10 @@
     r.lpm = r.cfm * LPCF;
     const m = S.models[S.model] || S.models[0];
     r.m = m;
-    r.n = +m.q > 0 && isFinite(r.lpm) ? Math.max(1, Math.ceil(r.lpm / m.q - 1e-9)) : NaN;
-    r.lpmProv = r.n * m.q;
-    r.o2sup = (r.lpmProv / LPCF) * r.actCfm;
-    r.margin = r.o2sup - r.o2tot;
+    // Airflow per unit, q in L/min, at the operating pressure
+    r.air = airAt(m);
+    r.q = r.air.lpm;
+    r.n = r.q > 0 && isFinite(r.lpm) ? Math.max(1, Math.ceil(r.lpm / r.q - 1e-9)) : NaN;
     // Alkalinity: used by nitrification, part of it recovered by denitrification
     r.alkUse = Q > 0 ? (r.nOx * c.alkn) / (Q * K) : 0;
     r.alkCred = (r.alkRec || 0) * (Math.min(100, Math.max(0, +c.alkcr || 0)) / 100);
@@ -423,7 +473,7 @@
     r.nVolExact = isFinite(r.floorA) && isFinite(r.covA) && r.covA > 0 ? r.floorA / r.covA : NaN;
     if (isFinite(r.n)) r.n = Math.max(r.nO2, r.nVol);
     r.nGov = r.nVol > r.nO2 ? "floor coverage" : "oxygen demand";
-    r.lpmProv = r.n * m.q;
+    r.lpmProv = r.n * r.q;
     r.o2sup = (r.lpmProv / LPCF) * r.actCfm;
     r.margin = r.o2sup - r.o2tot;
     // Grease interceptor: larger of hydraulic retention on the peak
@@ -489,8 +539,8 @@
           ["Anoxic volume needed", `${f(r.vAnox)} gal`],
           ["Recirculation", isFinite(gpm) ? `${f(gpm, 1)} GPM, ${f(r.R, 1)}× flow` : "not feasible"],
           ["Flow with recirculation", isFinite(r.R) ? `${f(Q * (1 + r.R))} GPD` : "–"],
-          ["Nitrate removed", `${f(r.nDen, 2)} lb N/day`],
-          ["Carbon needed / available", `${f(r.carbReq, 2)} / ${f(r.bodIn, 2)} lb BOD₅/day`],
+          ["Nitrate removed", `${f(r.nDone, 2)} lb N/day`],
+          ["Carbon needed / available", `${f(r.carbReq, 2)} / ${f(r.carbAv, 2)} lb BOD₅/day`],
           ["Predicted effluent TN", `${f(r.tnPred, 1)} mg/L`],
         ],
       });
@@ -513,8 +563,8 @@
         d: `Larger of ${c.hanox} h retention (${f(r.vAnoxHrt)} gal) and denitrification rate (${f(r.vAnoxRate)} gal). Recirculation ${isFinite(gpm) ? f(gpm, 1) + " GPM (" + f(r.R, 1) + " × flow) from SludgeHammer Treatment Zone" : "not feasible, check TN target"}`,
         kv: [
           ["Recirculation", isFinite(gpm) ? `${f(gpm, 1)} GPM, ${f(r.R, 1)}× flow` : "not feasible"],
-          ["Nitrate removed", `${f(r.nDen, 2)} lb N/day`],
-          ["Carbon needed / available", `${f(r.carbReq, 2)} / ${f(r.bodIn, 2)} lb BOD₅/day`],
+          ["Nitrate removed", `${f(r.nDone, 2)} lb N/day`],
+          ["Carbon needed / available", `${f(r.carbReq, 2)} / ${f(r.carbAv, 2)} lb BOD₅/day`],
           ["Predicted effluent TN", `${f(r.tnPred, 1)} mg/L`],
           [`By ${c.hanox} h retention`, `${f(r.vAnoxHrt)} gal`],
           ["By denitrification rate", `${f(r.vAnoxRate)} gal`],
@@ -527,10 +577,12 @@
       x: "sh",
       d: `Sized by ${r.gov}. ${isFinite(r.n) ? r.n : "–"} × ${r.m.n} supplying ${f(r.lpmProv / LPCF, 1)} CFM.`,
       kv: [
-        ["ABG units", `${isFinite(r.n) ? r.n : "–"} × ${r.m.n} (${r.m.s})`],
+        ["ABG units", `${isFinite(r.n) ? r.n : "–"} × ${r.m.n} (${airName(r.m)})`],
         ["ABG count governed by", isFinite(r.nO2) ? r.nGov : "check inputs"],
         ["Units for oxygen / floor", isFinite(r.nO2) ? `${r.nO2} / ${r.nVol}` : "–"],
-        ["Tank depth / floor area", `${f(+S.depthIn)} in / ${f(r.floorA)} ft²`],
+        ["Air pressure at the blower", `${f(r.air.psi, 2)} psi`],
+        ["Airflow per ABG", `${f(r.q, 1)} L/min`],
+        ["Liquid depth / floor area", `${f(+S.depthIn)} in / ${f(r.floorA)} ft²`],
         ["Floor covered per ABG", `${f(r.covA, 1)} ft²`],
         ["Required airflow", `${f(r.cfm, 1)} CFM`],
         ["Supplied airflow", `${f(r.lpmProv / LPCF, 1)} CFM`],
@@ -568,6 +620,14 @@
       }
       q.hrt = Q > 0 ? (q.v / Q) * 24 : 0;
       q.low = q.v < q.rec - 1e-9;
+      if (q.k === "clar" && D > 0) {
+        r.clarA = q.v / GPCF / D;
+        r.sor = Q / r.clarA;
+        q.kv.push(
+          ["Overflow rate at design flow", `${f(r.sor)} GPD/ft²`],
+          [`Peak flow at ${f(c.sor)} GPD/ft²`, `${f(c.sor / r.sor, 1)}× design flow`],
+        );
+      }
       if (q.k === "gi") {
         q.pumpDays = r.giFog > 0 ? (q.v * (c.gifrac / 100) * c.gidens) / r.giFog : Infinity;
         q.hydH = r.giPeak > 0 ? q.v / r.giPeak : 0;
@@ -597,6 +657,7 @@
     r.zones = z;
     r.volTot = z.reduce((a, b) => a + (b.off ? 0 : b.v), 0);
     r.hrtTot = Q > 0 ? (r.volTot / Q) * 24 : 0;
+    r.hrtSH = Q > 0 ? (r.volSH / Q) * 24 : 0;
     return r;
   }
 
@@ -614,7 +675,16 @@
       S.depth = (+S.depthIn || 0) / 12;
       S.sub = Math.max(0, (+S.depthIn || 0) - (+m.cl || 0));
       const known = S.depthIn !== "" && m.cl !== "";
-      $("subcalc").textContent = !known ? "" : `Diffuser submersion is ${f(+S.depthIn)} in depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in`;
+      $("subcalc").textContent = !known ? "" : `Diffuser submersion is ${f(+S.depthIn)} in liquid depth less ${f(+m.cl)} in diffuser height = ${f(S.sub)} in.`;
+      const a = airAt(m);
+      if (known && a.lpm > 0)
+        $("subcalc").textContent += m.b
+          ? ` With the pressure loss, the blower works at ${f(a.psi, 2)} psi and gives ${f(a.lpm, 1)} L/min.`
+          : ` With the pressure loss, the blower works at ${f(a.psi, 2)} psi.`;
+      S.models.forEach((x, i) => {
+        const e = $("m_qa" + i);
+        if (e) e.textContent = f(airAt(x).lpm, 1);
+      });
     }
     if (S.fmode === "est") {
       S.flow = +S.est_n > 0 && +S.est_gpd > 0 ? Math.round(S.est_n * S.est_gpd) : "";
@@ -662,6 +732,12 @@
     const r = calc(),
       c = S.c;
     const w = [];
+    // check() is for a note the reader has to act on. Any of these changes the status to "Check the design notes".
+    let odd = false;
+    const check = (t) => {
+      odd = true;
+      w.push(t);
+    };
     // need() is for inputs the design can't do without. There are no results until they're filled in, and
     // the PDF and the summary stop too. id is the box the message goes under, and each box gets one message.
     let bad = false;
@@ -673,7 +749,6 @@
       w.push(t);
       if (id) near.push({ id, t, bad: true });
     };
-    const isBlank = (v) => String(v ?? "").trim() === "";
     for (const el of document.querySelectorAll('input[inputmode="decimal"]')) {
       const unread = el.value.trim() !== "" && !Number.isFinite(readBox(el));
       const show = unread && !el.disabled && !el.closest("[hidden]") && !(typing && el === document.activeElement);
@@ -692,11 +767,15 @@
     if (r.nitOn && blank("tkn_in")) {
       need("Enter the influent TKN, or turn off nitrification.", "tkn_in");
     }
+    // A blank TSS would leave its sludge out, and a blank alkalinity would read as none
+    if (blank("tss_in")) need("Enter the influent TSS.", "tss_in");
+    if (r.nitOn && blank("alk")) need("Enter the influent alkalinity, or turn off nitrification.", "alk");
+    if (S.den && !(+S.tn_out > 0)) need("Enter the total N target, or turn off denitrification.", "tn_out");
     if (S.fogon && blank("fog_in")) {
       need("Enter the influent FOG, or turn off the grease interceptor.", "fog_in");
     }
     if (!(+S.depthIn > 0)) {
-      need("Enter the tank depth.", "depthIn");
+      need("Enter the liquid depth.", "depthIn");
     }
     if (blank("res")) {
       need("Enter the oxygen design reserve, or 0 for none.", "res");
@@ -705,20 +784,26 @@
     if (isBlank(r.m.cl)) {
       need(`Enter the diffuser height for the ${r.m.n} under ABG Models.`, "m_cl" + mi);
     } else if (!(r.sote > 0)) {
-      need("Tank depth must be greater than the diffuser height.", "depthIn");
+      need("Liquid depth must be greater than the diffuser height.", "depthIn");
     }
     if (isBlank(r.m.di)) {
-      need(`Enter the minimum tank depth for the ${r.m.n} under ABG Models.`, "m_di" + mi);
+      need(`Enter the minimum liquid depth for the ${r.m.n} under ABG Models.`, "m_di" + mi);
     }
     if (+S.depthIn > 0 && +r.m.di > 0 && +S.depthIn < +r.m.di) {
-      need(`Tank depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`, "depthIn");
+      need(`Liquid depth is below the ${r.m.n} minimum of ${f(+r.m.di)} in.`, "depthIn");
     }
-    if (!(+r.m.q > 0)) {
+    if (r.m.b) {
+      if (r.air.psi > r.air.max + 1e-9)
+        need(`The ${airName(r.m)} can't be used at this depth. It would work at ${f(r.air.psi, 2)} psi and its maximum is ${f(r.air.max, 2)} psi. Pick another air source or lower the liquid depth.`, "air");
+    } else if (!(+r.m.q > 0)) {
       need(`Enter an airflow for the ${r.m.n} under ABG Models.`, "m_q" + mi);
-    }
+    } else check(`No pressure curve for the ${airName(r.m)}. Its airflow is used as typed at any depth. Make sure it gives ${f(+r.m.q)} L/min at ${f(r.air.psi, 2)} psi.`);
+    // The S-86 floor coverage goes with the HP-80. A smaller blower mixes less.
+    if (r.m.b && r.m.b !== "HP-80" && r.m.n === "S-86" && +r.m.v === 1000 && r.q < airAt({ b: "HP-80", cl: r.m.cl }).lpm)
+      check(`The S-86 coverage of ${f(+r.m.v)} gal per unit is for the HiBlow HP-80. The ${airName(r.m)} gives less air, so check the coverage under ABG Models.`);
     if (isBlank(r.m.v)) {
       need(`Enter the treatment zone gallons per unit for the ${r.m.n} under ABG Models.`, "m_v" + mi);
-    } else if (!(+r.m.v > 0)) w.push(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
+    } else if (!(+r.m.v > 0)) check(`Floor coverage not checked. Zone gallons per unit is 0 for the ${r.m.n}.`);
     if (S.fogon && r.giNeed && !isCut("gi") && r.giHrsBad) {
       need("Enter grease interceptor hours of operation (1–24).", "gi_hours");
     }
@@ -739,15 +824,13 @@
       const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
       for (const p of ["bod", "tss", "fog", "tkn"]) {
         if ((p === "fog" && !S.fogon) || (p === "tkn" && !r.nitOn)) continue;
-        if (+S[p + "_in"] > 0 && !(+S[p + "_out"] > 0)) w.push(`No ${nm[p]} target entered. Designing for 100% removal.`);
+        if (+S[p + "_in"] > 0 && !(+S[p + "_out"] > 0)) check(`No ${nm[p]} target entered. Designing for 100% removal.`);
       }
     }
     if (r.denOn && r.denFeasible && r.nDen <= 0 && r.nitOn) w.push("TN target is met without denitrification. Anoxic zone not needed.");
     // Entries outside the usual range. The design still runs, and the status asks for a check.
-    let odd = false;
     const oddNote = (t, id) => {
-      odd = true;
-      w.push(t);
+      check(t);
       if (!near.some((x) => x.id === id)) near.push({ id, t });
     };
     for (const [k, l, u, lo, hi] of USUAL) {
@@ -762,8 +845,7 @@
         oddNote(`Check the ${l} target. It is higher than the influent.`, p + "_out");
       }
     }
-    r.odd = odd;
-    if (r.sote > 0.5) w.push("SOTE above 50% is outside the tested range.");
+    if (r.sote > 0.5) check("SOTE above 50% is outside the tested range.");
     // Without an input it needs, the page shows no results. While that box is still being typed in, the
     // detail below is only dimmed, so the page doesn't jump.
     const inputNotes = w.length;
@@ -774,31 +856,18 @@
     const NO_RESULT = "No result until the inputs are fixed. See the design notes.";
     $("r_n").textContent = !bad && isFinite(r.n) ? r.n : "–";
     $("r_nlabel").textContent = `${r.m.n} ABG unit${r.n === 1 && !bad ? "" : "s"}`;
-    $("r_nsub").textContent = !bad && isFinite(r.n) ? `${f(r.lpmProv / LPCF, 1)} CFM total from ${r.n} units, set by ${r.nGov}.` : "";
+    $("r_nsub").textContent = !bad && isFinite(r.n) ? `${f(r.lpmProv / LPCF, 1)} CFM total from ${r.n} unit${r.n === 1 ? "" : "s"} with ${airName(r.m)}, set by ${r.nGov}.` : "";
     $("r_lpm").textContent = g(r.lpmProv / LPCF, 1);
     $("r_cfm").textContent = g(r.cfm, 1);
     $("r_vol").textContent = g(r.volTot);
     $("r_hrt").textContent = g(r.hrtTot, 1);
+    $("r_shh").textContent = g(r.hrtSH, 1);
+    $("r_psi").textContent = g(r.air.psi, 2);
     $("gibox").hidden = !S.fogon;
     for (const id of ["row_tkn", "row_tn"]) $(id).classList.toggle("dim", !r.nitOn);
     for (const id of ["tkn_in", "tkn_out", "tn_out"]) $(id).disabled = !r.nitOn || (id === "tkn_in" && S.src === "typ");
 
     $("tn_in_show").textContent = blank("tkn_in") ? "–" : f(+S.tkn_in);
-    if (held) {
-      st.textContent = "–";
-      st.dataset.s = "";
-    } else if (bad) {
-      st.textContent = "Check inputs";
-      st.dataset.s = "warn";
-    } else if (odd && !(typing && st.dataset.s !== "warn")) {
-      st.textContent = "Check the design notes";
-      st.dataset.s = "warn";
-    } else {
-      // The unit count is rounded up, so the supply always covers the demand
-      st.textContent = `Spare oxygen ${f(r.margin, 1)} lb/day`;
-      st.dataset.s = "ok";
-    }
-
     // Oxygen budget bar, drawn inside the treatment zone card
     const max = Math.max(r.o2tot, r.o2sup, 1e-9) * 1.04,
       pc = (v) => ((v / max) * 100).toFixed(2) + "%",
@@ -824,7 +893,7 @@
       $("zvtab").innerHTML = zs
         .map(
           (q) =>
-            `<tr><td>${esc(q.n)}</td><td class="r num" id="zvr_${q.k}"></td><td><input type="text" inputmode="decimal" id="zv_${q.k}" data-zv="${q.k}" data-unit="gal" aria-label="${esc(q.n)} design volume, gallons"></td><td class="r num" id="zvh_${q.k}"></td><td id="zvs_${q.k}" style="font-weight:500;white-space:nowrap"></td></tr>`,
+            `<tr><td>${esc(q.n)}</td><td class="r num" data-l="Recommended, gal" id="zvr_${q.k}"></td><td data-l="Design volume, gal"><input type="text" inputmode="decimal" id="zv_${q.k}" data-zv="${q.k}" data-unit="gal" aria-label="${esc(q.n)} design volume, gallons"></td><td class="r num" data-l="Retention, h" id="zvh_${q.k}"></td><td data-l="Status" id="zvs_${q.k}" style="font-weight:500;white-space:nowrap"></td></tr>`,
         )
         .join("");
       for (const q of zs) {
@@ -850,7 +919,6 @@
         e.style.color = "var(--ok)";
       }
     }
-    $("sbar").innerHTML = `<span><b>${!bad && isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${g(r.cfm, 1)}</b> CFM</span><span><b>${g(r.volTot)}</b> gal total</span><span style="color:${{ ok: "#3ccf8e", warn: "var(--acc)" }[st.dataset.s] || "inherit"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
 
     // Effluent check table and design notes
     const nm = { bod: "BOD₅", tss: "TSS", fog: "FOG", tkn: "TKN" };
@@ -884,61 +952,89 @@
       (() => {
         const i = +S.tkn_in,
           o = +S.tn_out,
-          pct = i > 0 ? Math.max(0, 1 - o / i) * 100 : 0;
+          hasTn = o > 0,
+          pct = i > 0 && hasTn ? Math.max(0, 1 - o / i) * 100 : NaN;
         let s, col;
         if (!r.nitOn) {
           s = "Not considered";
           col = "var(--mute)";
-        } else if (!(i > 0) || !(o > 0)) {
+        } else if (!(i > 0) || !hasTn) {
           s = "No target";
           col = "var(--mute)";
         } else if (r.tnPred <= o + 0.05) {
           // Meeting the target needs more recirculation than the practical limit
           const over = S.den && r.nDen > 0 && r.R > c.rmax;
-          s = over ? "Over recirculation limit" : S.den && r.nDen > 0 ? "Met by denitrification" : "OK";
-          col = over ? "var(--warn)" : "var(--ok)";
+          const carbon = r.carbReq > r.carbAv;
+          s = over ? "Over recirculation limit" : carbon ? "Needs a carbon source" : S.den && r.nDen > 0 ? "Met by denitrification" : "OK";
+          col = over || carbon ? "var(--warn)" : "var(--ok)";
         } else if (!r.denOn) {
           s = "Needs denitrification";
+          col = "var(--bad)";
+        } else if (r.denShort) {
+          s = "Anoxic zone too small";
           col = "var(--bad)";
         } else {
           s = "Not achievable";
           col = "var(--bad)";
         }
-        return `<tr${s === "Not considered" ? ' class="dim"' : ""}><td>Total N<div class="small mute">${f(i)} → ${f(o)} mg/L${r.tnPred > o + 0.05 ? `<br>Predicted ${f(r.tnPred, 1)} mg/L` : ""}</div></td><td class="r num">${f(r.tnIn, 2)}</td><td class="r num">${f(pct, 0)}%</td><td style="color:${col};font-weight:500">${s}</td></tr>`;
+        return `<tr${s === "Not considered" ? ' class="dim"' : ""}><td>Total N<div class="small mute">${hasTn ? `${f(i)} → ${f(o)} mg/L` : `${f(i)} mg/L in, no target`}${r.nitOn && r.tnPred > o + 0.05 ? `<br>Predicted ${f(r.tnPred, 1)} mg/L` : ""}</div></td><td class="r num">${f(r.tnIn, 2)}</td><td class="r num">${hasTn ? f(pct, 0) + "%" : "–"}</td><td style="color:${col};font-weight:500">${s}</td></tr>`;
       })();
     for (const p of ["bod", "tss", "fog", "tkn"]) {
       if ((p === "fog" && !S.fogon) || (p === "tkn" && !r.nitOn)) continue;
       if (r[p + "Pct"] * 100 > 90 && +S[p + "_out"] > 0)
-        w.push(`${nm[p]} removal of ${f(r[p + "Pct"] * 100)}% is high. Confirm with performance data.`);
+        check(`${nm[p]} removal of ${f(r[p + "Pct"] * 100)}% is high. Confirm with performance data.`);
     }
     {
       const pa = r.zones.find((q) => q.k === "pa" && !q.off);
       if (pa && isFinite(r.R) && r.R > 1.5) {
         const tot = (+S.flow || 0) * (1 + r.R);
-        w.push(`High flow through the Primary/Anoxic Zone with recirculation, ${f(tot)} GPD. Add baffles or an outlet filter.`);
+        check(`High flow through the Primary/Anoxic Zone with recirculation, ${f(tot)} GPD. Add baffles or an outlet filter.`);
       }
     }
-    if (S.den && !r.denFeasible) w.push(`TN target must be higher than the TKN target (${f(r.tknEff, 1)} mg/L).`);
+    if (r.nitOn && +S.tn_out > 0 && r.tnPred > +S.tn_out + 0.05 && r.denFeasible)
+      check(`Total N is predicted at ${f(r.tnPred, 1)} mg/L, above the ${f(+S.tn_out)} mg/L target.${S.den ? "" : " Turn on denitrification, or clear the target if there isn't one."}`);
+    if (r.sor > c.sor) check(`Final clarifier overflow rate is ${f(r.sor)} GPD/ft² at the design flow, above the ${f(c.sor)} GPD/ft² limit. It needs more surface area.`);
+    if (S.den && !r.denFeasible) check(`TN target must be higher than the TKN target (${f(r.tknEff, 1)} mg/L).`);
     if (S.den && isFinite(r.R) && r.R > c.rmax)
-      w.push(`Recirculation of ${f(r.R, 1)}× flow exceeds the ${f(c.rmax)}× limit. TN target may not be met.`);
-    if (S.den && r.carbReq > r.bodIn) w.push(`Not enough BOD₅ for denitrification. Add a carbon source.`);
-    if (r.nitOn && r.nOx > 0 && r.alkRes < c.alkmin) w.push(`Low alkalinity, ${f(r.alkRes)} mg/L residual. Add alkalinity.`);
+      check(`Recirculation of ${f(r.R, 1)}× flow exceeds the ${f(c.rmax)}× limit. TN target may not be met.`);
+    if (S.den && r.carbReq > r.carbAv) check(`Not enough BOD₅ for denitrification. Add a carbon source.`);
+    if (r.nitOn && r.nOx > 0 && r.alkRes < c.alkmin) check(`Low alkalinity, ${f(r.alkRes)} mg/L residual. Add alkalinity.`);
     for (const q of r.zones) {
-      if (q.cut) w.push(`${q.n} is removed. ${CUT_TEXT[q.k]}`);
+      if (q.cut) check(`${q.n} is removed. ${CUT_TEXT[q.k]}`);
       if (q.off || !q.low) continue;
       let x = `${q.n} is below the recommended ${f(q.rec)} gal`;
       if (q.k === "sh")
         x += `. Retention is ${f(q.hrt, 1)} h${q.olr > c.olr ? ` and loading ${f(q.olr, 1)} lb BOD₅/1,000 ft³·day is above the ${f(c.olr)} limit` : ""}.`;
-      else if (q.k === "anox" || q.k === "pa") x += `. It removes ${f(q.cap, 2)} of ${f(r.nDen, 2)} lb N/day. TN will be higher than predicted.`;
+      else if (q.k === "anox" || q.k === "pa") x += `. ${r.denShort ? `It removes ${f(q.cap, 2)} of the ${f(r.nDen, 2)} lb N/day needed` : `Retention is ${f(q.hrt, 1)} h`}${q.k === "pa" && r.priShare < 1 ? `, and BOD₅ removal ahead of the treatment zone drops to ${f(r.ststr, 1)}%` : ""}.`;
       else if (q.k === "gi")
         x += isFinite(q.pumpDays)
           ? `. It needs pump-out every ${f(Math.floor(q.pumpDays))} days${q.v < c.gimin ? ` and is under the ${f(c.gimin)} gal minimum` : ""}.`
           : ".";
+      else if (q.k === "pri" && r.priShare < 1) x += `. Retention is ${f(q.hrt, 1)} h, so its BOD₅ removal is counted as ${f(r.ststr, 1)}%.`;
       else x += `. Retention is ${f(q.hrt, 1)} h.`;
-      w.push(x);
+      check(x);
     }
+    r.odd = odd;
+    // The status comes after every note, so it can't say the design is fine when a note says it isn't
+    if (held) {
+      st.textContent = "–";
+      st.dataset.s = "";
+    } else if (bad) {
+      st.textContent = "Check inputs";
+      st.dataset.s = "warn";
+    } else if (odd && !(typing && st.dataset.s !== "warn")) {
+      st.textContent = "Check the design notes";
+      st.dataset.s = "warn";
+    } else {
+      // The unit count is rounded up, so the supply always covers the demand
+      st.textContent = `Spare oxygen ${f(r.margin, 1)} lb/day`;
+      st.dataset.s = "ok";
+    }
+
+    $("sbar").innerHTML = `<span><b>${!bad && isFinite(r.n) ? r.n : "–"} × ${esc(r.m.n)}</b> ABG</span><span><b>${g(r.cfm, 1)}</b> CFM</span><span><b>${g(r.volTot)}</b> gal total</span><span style="color:${{ ok: "#3ccf8e", warn: "var(--acc)" }[st.dataset.s] || "inherit"}">${esc($("r_status").textContent)}</span><a href="#train-sec">Treatment Train ↓</a>`;
     // Notes past the input checks are about the results, so they wait until there are some
     const all = bad ? w.slice(0, inputNotes) : w;
+    r.notes = all;
     const notes = typing ? all.filter((x) => shownNotes.includes(x)) : all;
     shownNotes = notes;
     $("warns").innerHTML = notes.map((x) => `<li>${esc(x)}</li>`).join("");
@@ -958,18 +1054,21 @@
       "TKN applied": "Daily flow × TKN concentration × 8.34×10⁻⁶",
       "TKN removed": "Daily flow × (influent TKN − target TKN) × 8.34×10⁻⁶",
       "BOD₅ to treatment zone": "BOD₅ applied × (1 − septic tank removal)",
+      "BOD₅ removed in treatment zone": "BOD₅ to treatment zone − effluent BOD₅",
       Carbonaceous: "BOD₅ to treatment zone × O₂ per lb BOD₅",
       Nitrification: r.nitOn ? "TKN removed × O₂ per lb TKN" : "",
       Reserve: "(Carbonaceous + nitrification) × reserve",
       "Design oxygen demand": "Carbonaceous + nitrification + reserve",
-      "Diffuser submersion": "Tank depth − diffuser height",
+      "Diffuser submersion": "Liquid depth − diffuser height",
+      "Air pressure at the blower": "Submersion × psi per inch of water + air line and diffuser loss",
+      "Blower airflow": r.m.b ? "Read from HiBlow's 60 Hz curve at that pressure" : "",
       SOTE: "Submersion (ft) × SOTE per foot",
       "Standard transfer per CFM": "Minutes per day × O₂ per ft³ of air × SOTE",
       "Field transfer per CFM": "Standard transfer per CFM × α",
       "Required airflow|CFM": "Design oxygen demand ÷ field transfer per CFM",
-      "Airflow per ABG": "Rated airflow (L/min) ÷ liters per ft³",
+      "Airflow per ABG": "Blower airflow (L/min) ÷ liters per ft³",
       "ABGs for oxygen": "Required airflow ÷ airflow per ABG",
-      "Treatment zone floor area": "Zone volume ÷ 7.48 gal/ft³ ÷ tank depth",
+      "Treatment zone floor area": "Zone volume ÷ 7.48 gal/ft³ ÷ liquid depth",
       "Floor covered per ABG": "Rated zone volume ÷ 7.48 gal/ft³ ÷ reference depth",
       "ABGs for floor coverage": "Floor area ÷ floor covered per ABG",
       "ABG units": "Larger of the oxygen count and the floor coverage count",
@@ -978,7 +1077,7 @@
       "By retention time": "Daily flow × retention time ÷ 24",
       "By organic loading": "BOD₅ to treatment zone ÷ loading limit × 1,000 × 7.48",
       "Recommended volume": "Larger of the retention and loading volumes",
-      "N to new biomass": "BOD₅ removed × N per lb BOD₅",
+      "N to new biomass": "BOD₅ removed in treatment zone × N per lb BOD₅",
       "N nitrified": "TKN removed − N to new biomass",
       "Nitrate produced": "N nitrified ÷ (daily flow × 8.34×10⁻⁶)",
       "Nitrate allowed": "TN target − effluent TKN",
@@ -988,7 +1087,10 @@
       "Carbon needed": "Nitrate denitrified × BOD₅ needed per lb N",
       "Anoxic volume by rate": "Nitrate denitrified ÷ denitrification rate × 1,000 × 7.48",
       "Anoxic volume by retention": "Daily flow × anoxic retention ÷ 24",
-      "Oxygen recovered, not credited": "Nitrate denitrified × O₂ recovered per lb N",
+      "Oxygen recovered, not credited": "Nitrate removed × O₂ recovered per lb N",
+      "Nitrate removed": "Smaller of the nitrate to remove and what the entered anoxic volume can remove",
+      "Clarifier surface area": "Clarifier volume ÷ 7.48 gal/ft³ ÷ liquid depth",
+      "Overflow rate at design flow": "Daily flow ÷ clarifier surface area",
       "Predicted effluent TN": "Effluent TKN + effluent nitrate",
       "Peak hourly flow": "Daily flow ÷ hours of operation",
       "Hydraulic volume": "Peak hourly flow × retention time",
@@ -1000,7 +1102,7 @@
       "Sludge produced": "BOD₅ removed × sludge yield + TSS removed",
       "Sludge volume": "Sludge produced ÷ (8.34 × solids) × 365",
       "Alkalinity used": "N nitrified × alkalinity per lb N ÷ (daily flow × 8.34×10⁻⁶)",
-      "Alkalinity credited": "Nitrate denitrified × alkalinity per lb N ÷ (daily flow × 8.34×10⁻⁶) × credit",
+      "Alkalinity credited": "Nitrate removed × alkalinity per lb N ÷ (daily flow × 8.34×10⁻⁶) × credit",
       "Residual alkalinity": r.denOn ? "Influent alkalinity − used + credited" : "Influent alkalinity − alkalinity used",
     };
     const R = (a, e, b, u) => {
@@ -1023,12 +1125,12 @@
       R("Liters per cubic foot", "1 ft³ = 28.317 L", "28.317", "L/ft³"),
       R("Minutes per day", "24 h × 60 min", "1,440", "min/day"),
       R("Hours per day", "Retention (h) ÷ 24 converts daily flow to volume", "24", "h/day"),
-      R("Inches per foot", "Tank depth and submersion (in) ÷ 12", "12", "in/ft"),
+      R("Inches per foot", "Liquid depth and submersion (in) ÷ 12", "12", "in/ft"),
       R("Loading basis", "Organic and denitrification loading per 1,000 ft³", "1,000", "ft³"),
       R("Weight of water", "Used for sludge volume", "8.34", "lb/gal"),
       R("Days per year", "Annual sludge volume", "365", "days/yr"),
       R("Oxygen in air", "Weight of oxygen in 1 ft³ of standard air", c.o2air, "lb O₂/ft³"),
-      H("Peak daily loads"),
+      H("Daily average loads"),
       R("BOD₅ applied", ld("BOD", S.bod_in), f(r.bodIn, 2), "lb/day"),
       R("BOD₅ removed", `${f(Q2)} × (${cv(S.bod_in)} − ${cv(S.bod_out)}) × 8.34×10⁻⁶`, f(r.bodRem, 2), "lb/day"),
       R("TSS removed", `${f(Q2)} × (${cv(S.tss_in)} − ${cv(S.tss_out)}) × 8.34×10⁻⁶`, f(r.tssRem, 2), "lb/day"),
@@ -1036,24 +1138,26 @@
       R("TKN applied", ld("TKN", S.tkn_in), f(r.tknIn, 2), "lb/day"),
       R("TKN removed", `${f(Q2)} × (${cv(S.tkn_in)} − ${cv(S.tkn_out)}) × 8.34×10⁻⁶`, f(r.tknRem, 2), "lb/day"),
       H("Oxygen demand"),
-      R("BOD₅ to treatment zone", `${f(r.bodIn, 2)} lb/day × (1 − ${r.ststr}% septic tank removal)`, f(r.bodSH, 2), "lb/day"),
+      R("BOD₅ to treatment zone", `${f(r.bodIn, 2)} lb/day × (1 − ${+r.ststr.toFixed(1)}% septic tank removal)`, f(r.bodSH, 2), "lb/day"),
       R("Carbonaceous", `${f(r.bodSH, 2)} lb BOD₅ applied × ${c.ofac} lb O₂/lb`, f(r.o2c, 1), "lb O₂/day"),
       R("Nitrification", r.nitOn ? `${f(r.tknRem, 2)} lb TKN removed × ${c.nox} lb O₂/lb` : "Not designed for nitrification", f(r.o2n, 1), "lb O₂/day"),
       R("Reserve", `(${f(r.o2c, 1)} + ${f(r.o2n, 1)}) × ${f(+S.res || 0)}%`, f(r.o2res, 1), "lb O₂/day"),
       R("Design oxygen demand", `${f(r.o2c, 1)} + ${f(r.o2n, 1)} + ${f(r.o2res, 1)}`, f(r.o2tot, 1), "lb O₂/day"),
       H("Aeration"),
-      R("Diffuser submersion", `${f(+S.depthIn)} in tank depth − ${f(+r.m.cl)} in diffuser height`, f(S.sub), "in"),
+      R("Diffuser submersion", `${f(+S.depthIn)} in liquid depth − ${f(+r.m.cl)} in diffuser height`, f(S.sub), "in"),
       R("SOTE", `${f(S.sub)} in ÷ 12 × ${c.sote}% per ft`, f(r.sote * 100, 1), "%"),
       R("Standard transfer per CFM", `1,440 min/d × ${c.o2air} lb O₂/ft³ × ${f(r.sote * 100, 1)}%`, f(r.stdCfm, 2), "lb O₂/day per CFM"),
       R("Field transfer per CFM", `${f(r.stdCfm, 2)} × α ${ALPHA}`, f(r.actCfm, 2), "lb O₂/day per CFM"),
       R("Required airflow", `${f(r.o2tot, 1)} ÷ ${f(r.actCfm, 2)}`, f(r.cfm, 1), "CFM"),
-      R("Airflow per ABG", `${f(+r.m.q)} L/min ÷ 28.317 L/ft³`, f((+r.m.q || 0) / LPCF, 2), "CFM"),
-      R("ABGs for oxygen", `${f(r.cfm, 1)} ÷ ${f((+r.m.q || 0) / LPCF, 2)} = ${f(r.cfm / ((+r.m.q || NaN) / LPCF), 2)}, rounded up`, isFinite(r.nO2) ? r.nO2 : "–", esc(r.m.n)),
+      R("Air pressure at the blower", `${f(S.sub)} in × ${PSI_IN} psi/in + ${c.loss} psi`, f(r.air.psi, 2), "psi"),
+      R("Blower airflow", r.m.b ? `${airName(r.m)} at ${f(r.air.psi, 2)} psi, maximum ${f(r.air.max, 2)} psi` : `${esc(airName(r.m))}, as typed`, f(r.q, 1), "L/min"),
+      R("Airflow per ABG", `${f(r.q, 1)} L/min ÷ 28.317 L/ft³`, f(r.q / LPCF, 2), "CFM"),
+      R("ABGs for oxygen", `${f(r.cfm, 1)} ÷ ${f(r.q / LPCF, 2)} = ${f(r.lpm / r.q, 2)}, rounded up`, isFinite(r.nO2) ? r.nO2 : "–", esc(r.m.n)),
       R("Treatment zone floor area", `${f(r.volSH)} gal ÷ 7.48 gal/ft³ ÷ ${f(r.depth, 1)} ft`, f(r.floorA), "ft²"),
       R("Floor covered per ABG", `${f(+r.m.v)} gal ÷ 7.48 ÷ ${c.dref} ft reference depth`, f(r.covA, 1), "ft²"),
       R("ABGs for floor coverage", `${f(r.floorA)} ÷ ${f(r.covA, 1)} = ${f(r.nVolExact, 2)}, rounded up`, r.nVol, esc(r.m.n)),
       R("ABG units", `Larger of ${r.nO2} and ${r.nVol}`, isFinite(r.n) ? r.n : "–", esc(r.m.n)),
-      R("Oxygen supplied", `${isFinite(r.n) ? r.n : "–"} × ${f((+r.m.q || 0) / LPCF, 2)} CFM × ${f(r.actCfm, 2)}`, f(r.o2sup, 1), "lb O₂/day"),
+      R("Oxygen supplied", `${isFinite(r.n) ? r.n : "–"} × ${f(r.q / LPCF, 2)} CFM × ${f(r.actCfm, 2)}`, f(r.o2sup, 1), "lb O₂/day"),
       R("Oxygen balance", `${f(r.o2sup, 1)} − ${f(r.o2tot, 1)}`, f(r.margin, 1), "lb O₂/day"),
       H("SludgeHammer Treatment Zone volume"),
       R("By retention time", `${f(Q2)} GPD × ${c.hrt} h ÷ 24`, f(r.vHrt), "gal"),
@@ -1062,20 +1166,31 @@
       ...(r.denOn
         ? [
             H("Denitrification"),
-            R("N to new biomass", `${f(r.bodRem, 2)} lb BOD₅ removed × ${c.nbio}`, f(r.nBio, 2), "lb N/day"),
+            R("BOD₅ removed in treatment zone", `${f(r.bodSH, 2)} − ${f(r.bodOut, 2)}`, f(r.bodZone, 2), "lb/day"),
+            R("N to new biomass", `${f(r.bodZone, 2)} lb BOD₅ × ${c.nbio}`, f(r.nBio, 2), "lb N/day"),
             R("N nitrified", `${f(r.tknRem, 2)} − ${f(r.nBio, 2)}`, f(r.nOx, 2), "lb N/day"),
             R("Nitrate produced", `${f(r.nOx, 2)} lb/day ÷ (${f(Q2)} × 8.34×10⁻⁶)`, f(r.no3Prod, 1), "mg/L"),
             R("Nitrate allowed", `TN ${cv(S.tn_out)} − TKN ${f(r.tknEff, 1)}`, f(r.no3Allow, 1), "mg/L"),
             R("Recirculation ratio, R", `${f(r.no3Prod, 1)} ÷ ${f(r.no3Allow, 1)} − 1`, isFinite(r.R) ? f(r.R, 1) : "–", "× Q"),
             R("Recirculation flow", `${isFinite(r.R) ? f(r.R, 1) : "–"} × ${f(Q2)} GPD ÷ 1,440`, isFinite(r.recGpd) ? f(r.recGpd / 1440, 1) : "–", "GPM"),
-            R("Nitrate denitrified", `(${f(r.no3Prod, 1)} − ${f(r.no3Eff, 1)}) × ${f(Q2)} × 8.34×10⁻⁶`, f(r.nDen, 2), "lb N/day"),
-            R("Carbon needed", `${f(r.nDen, 2)} × ${c.cn} lb BOD/lb N (${f(r.bodIn, 2)} available)`, f(r.carbReq, 2), "lb BOD₅/day"),
+            R("Nitrate denitrified", `(${f(r.no3Prod, 1)} − ${f(r.denFeasible ? Math.min(r.no3Allow, r.no3Prod) : r.no3Prod, 1)}) × ${f(Q2)} × 8.34×10⁻⁶`, f(r.nDen, 2), "lb N/day"),
+            R("Carbon needed", `${f(r.nDen, 2)} × ${c.cn} lb BOD/lb N (${f(r.carbAv, 2)} available)`, f(r.carbReq, 2), "lb BOD₅/day"),
             R("Anoxic volume by rate", `${f(r.nDen, 2)} ÷ ${c.dnr} lb N/1,000 ft³·day × 1,000 × 7.48`, f(r.vAnoxRate), "gal"),
             R("Anoxic volume by retention", `${f(Q2)} × ${c.hanox} h ÷ 24`, f(r.vAnoxHrt), "gal"),
-            R("Oxygen recovered, not credited", `${f(r.nDen, 2)} × ${c.o2cr}`, f(r.o2cred, 1), "lb O₂/day"),
+            ...(r.denShort ? [R("Nitrate removed", `Smaller of ${f(r.nDen, 2)} and ${f(r.denCap, 2)}`, f(r.nDone, 2), "lb N/day")] : []),
+            R("Oxygen recovered, not credited", `${f(r.nDone, 2)} × ${c.o2cr}`, f(r.o2cred, 1), "lb O₂/day"),
             R("Predicted effluent TN", `TKN ${f(r.tknEff, 1)} + NO₃ ${f(r.no3Eff, 1)}`, f(r.tnPred, 1), "mg/L"),
           ]
-        : []),
+        : r.nitOn
+          ? [
+              H("Nitrogen"),
+              R("BOD₅ removed in treatment zone", `${f(r.bodSH, 2)} − ${f(r.bodOut, 2)}`, f(r.bodZone, 2), "lb/day"),
+              R("N to new biomass", `${f(r.bodZone, 2)} lb BOD₅ × ${c.nbio}`, f(r.nBio, 2), "lb N/day"),
+              R("N nitrified", `${f(r.tknRem, 2)} − ${f(r.nBio, 2)}`, f(r.nOx, 2), "lb N/day"),
+              R("Nitrate produced", `${f(r.nOx, 2)} lb/day ÷ (${f(Q2)} × 8.34×10⁻⁶)`, f(r.no3Prod, 1), "mg/L"),
+              R("Predicted effluent TN", `TKN ${f(r.tknEff, 1)} + NO₃ ${f(r.no3Eff, 1)}`, f(r.tnPred, 1), "mg/L"),
+            ]
+          : []),
       ...(S.fogon
         ? [
             H("Grease interceptor"),
@@ -1092,13 +1207,26 @@
         R(esc(z.n), z.off ? "" : z.adj ? `Design volume, recommended ${f(z.rec)}` : "Recommended", z.off ? offText(z).toLowerCase() : f(z.v), z.off ? "" : "gal"),
       ),
       R("Total system volume", "Sum of zones", f(r.volTot), "gal"),
+      ...(isFinite(r.sor)
+        ? [
+            H("Final clarifier"),
+            R("Clarifier surface area", `${f(r.zones.find((z) => z.k === "clar").v)} gal ÷ 7.48 gal/ft³ ÷ ${f(r.depth, 1)} ft`, f(r.clarA, 1), "ft²"),
+            R("Overflow rate at design flow", `${f(Q2)} GPD ÷ ${f(r.clarA, 1)} ft²`, f(r.sor), "GPD/ft²"),
+          ]
+        : []),
       H("Solids and alkalinity"),
       R("Sludge produced", `${f(r.bodRem, 2)} lb BOD₅ removed × ${c.yld} + ${f(r.tssRem, 2)} lb TSS removed`, f(r.sludgeLb, 2), "lb/day"),
       R("Sludge volume", `${f(r.sludgeLb, 2)} lb/day ÷ (8.34 × ${c.solids}%) × 365`, f(r.sludgeGal * 365), "gal/yr"),
+      ...(!r.nitOn ? [] : [
       R("Alkalinity used", `${f(r.nOx, 2)} lb N/day × ${c.alkn} ÷ (${f(Q2)} × 8.34×10⁻⁶)`, f(r.alkUse), "mg/L"),
-      ...(r.denOn ? [R("Alkalinity credited", `${f(r.nDen, 2)} lb N/day × ${c.alkr} ÷ (${f(Q2)} × 8.34×10⁻⁶) × ${c.alkcr}%`, f(r.alkCred), "mg/L")] : []),
+      ...(r.denOn ? [R("Alkalinity credited", `${f(r.nDone, 2)} lb N/day × ${c.alkr} ÷ (${f(Q2)} × 8.34×10⁻⁶) × ${c.alkcr}%`, f(r.alkCred), "mg/L")] : []),
       R("Residual alkalinity", r.denOn ? `${cv(S.alk)} − ${f(r.alkUse)} + ${f(r.alkCred)}` : `${cv(S.alk)} − ${f(r.alkUse)}`, f(r.alkRes), "mg/L"),
+      ]),
     ].join("");
+    // The sources list prints the values this design used
+    $("srcLoad").textContent = `${c.ofac} lb O₂/lb BOD₅ applied to the treatment zone after ${+r.ststr.toFixed(1)}% septic tank removal, ${c.nox} lb O₂/lb TKN removed and ${c.olr} lb BOD₅/1,000 ft³·day. The ${c.hrt} h minimum retention is a design setting.`;
+    $("srcLoss").textContent = `${+c.loss || 0} psi`;
+    $("srcGi").textContent = `${c.gifrac}%`;
     S._r = r;
     markExamples();
     // Clear an old "Fix the inputs first" message once the inputs are complete
@@ -1181,16 +1309,18 @@
       `Wastewater strengths: ${S.src === "typ" ? "typical for application" : "sampled"}`,
       `BOD5 ${S.bod_in} to ${S.bod_out} mg/L, TSS ${S.tss_in} to ${S.tss_out} mg/L, FOG ${S.fog_in} to ${S.fog_out} mg/L, TKN ${S.tkn_in} to ${S.tkn_out} mg/L`,
       `Nitrification: ${r.nitOn ? "yes" : "no"}. Denitrification: ${denText(r).toLowerCase()}`,
+      ...(r.nitOn && !r.denOn ? [`Total N predicted ${f(r.tnPred, 1)} mg/L, ${+S.tn_out > 0 ? `target ${S.tn_out} mg/L` : "no target entered"}`] : []),
       ...(r.denOn
-        ? [`TN target ${S.tn_out} mg/L, predicted ${f(r.tnPred, 1)} mg/L. Recirculation ${isFinite(r.R) ? f(r.recGpd / 1440, 1) + " GPM at " + f(r.R, 1) + "x flow" : "not feasible"}`]
+        ? [`Total N predicted ${f(r.tnPred, 1)} mg/L, target ${S.tn_out} mg/L. Recirculation ${isFinite(r.R) ? f(r.recGpd / 1440, 1) + " GPM at " + f(r.R, 1) + "x flow" : "not feasible"}`]
         : []),
       `Oxygen demand: ${f(r.o2tot, 1)} lb O2/day with ${S.res}% reserve`,
-      `Required airflow: ${f(r.cfm, 1)} CFM at ${f(+S.depthIn)} in tank depth`,
-      `ABG units: ${r.n} x ${r.m.n} with ${r.m.s}, ${f(r.lpmProv / LPCF, 1)} CFM total, ${f(r.margin, 1)} lb O2/day to spare`,
+      `Required airflow: ${f(r.cfm, 1)} CFM at ${f(+S.depthIn)} in liquid depth`,
+      `ABG units: ${r.n} x ${r.m.n} with ${airName(r.m)}, ${f(r.q, 1)} L/min each at ${f(r.air.psi, 2)} psi, ${f(r.lpmProv / LPCF, 1)} CFM total, ${f(r.margin, 1)} lb O2/day to spare`,
       `Treatment zones:`,
       ...r.zones.map((z, i) => `  ${i + 1}. ${z.n}: ${z.off ? offText(z).toLowerCase() : f(z.v) + " gal" + (z.adj ? `, adjusted from ${f(z.rec)} gal` : "")}`),
-      `  Total: ${f(r.volTot)} gal, ${f(r.hrtTot, 1)} h retention`,
+      `  Total: ${f(r.volTot)} gal, ${f(r.hrtTot, 1)} h retention, ${f(r.hrtSH, 1)} h of it in the SludgeHammer Treatment Zone`,
       `Sludge: ${f(r.sludgeLb, 2)} lb/day, about ${f(r.sludgeGal * 365)} gal/year at ${c.solids}% solids`,
+      ...(r.notes.length ? ["Design notes:", ...r.notes.map((t) => `  - ${t}`)] : ["Design notes: none"]),
       BASIS_NOTE,
       CHECKED_NOTE,
       `Calculated with the SludgeHammer Design Calculator, version ${Calc.VERSION}. For design guidance only.`,
@@ -1231,11 +1361,12 @@
     } else if (t.name === "fmode" || t.name === "src" || t.id === "app" || t.id === "est_use") return;
     else if (t.dataset.m !== undefined) {
       const m = S.models[+t.dataset.m];
+      if (!m) return;
       m[t.dataset.k] = ["q", "v", "di", "cl"].includes(t.dataset.k) ? atLeast0(entry(t)) : t.value;
       const o = $("model").options[+t.dataset.m];
       if (o) o.textContent = m.n;
     } else if (t.id === "nit" || t.id === "den" || t.id === "fogon" || t.id === "combine") return;
-    else if (t.id === "model") S.model = +t.value;
+    else if (t.id === "model" || t.id === "air" || t.dataset.air !== undefined) return;
     update();
     save();
   });
@@ -1292,8 +1423,21 @@
   });
   $("model").addEventListener("change", (e) => {
     S.model = +e.target.value;
+    renderModels();
     update();
     save();
+  });
+  // The air source can be picked by the ABG model or in the ABG Models table
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id !== "air" && t.dataset.air === undefined) return;
+    const m = S.models[t.id === "air" ? S.model : +t.dataset.air];
+    m.b = t.value;
+    m.s = m.q = "";
+    renderModels();
+    update();
+    save();
+    if ($(t.id)) $(t.id).focus();
   });
   $("models").addEventListener("click", (e) => {
     const d = e.target.dataset.del;
@@ -1306,7 +1450,7 @@
     }
   });
   $("addModel").addEventListener("click", () => {
-    S.models.push({ n: "New model", s: "Compressor", q: 80, v: 1000, di: 36, cl: 8 });
+    S.models.push({ n: "New model", b: "HP-80", s: "", q: "", v: 1000, di: 36, cl: 8 });
     renderModels();
     update();
     save();
@@ -1412,6 +1556,11 @@
       INK = [17, 17, 17],
       SL = [75, 85, 87],
       RU = [214, 217, 218];
+    doc.setProperties({
+      title: `SludgeHammer Design Report${S.p_name ? " - " + S.p_name : ""}`,
+      subject: "ABG, airflow and treatment zone sizing",
+      creator: `SludgeHammer Design Calculator ${Calc.VERSION}`,
+    });
     const logo = await logoPng();
     const proj = PA(S.p_name || "Untitled project"),
       date = PA($("p_date").value);
@@ -1451,7 +1600,7 @@
       [isFinite(r.n) ? `${r.n} × ${PA(r.m.n)}` : "-", "ABG units"],
       [`${f(r.cfm, 1)} CFM`, "Required airflow"],
       [`${f(r.o2tot, 1)} lb/d`, `O2 demand incl. ${f(+S.res)}% reserve`],
-      [`${f(r.volTot)} gal`, `Total system volume (${f(r.hrtTot, 1)} h)`],
+      [`${f(r.volTot)} gal`, `Total system volume (${f(r.hrtTot, 1)} h, ${f(r.hrtSH, 1)} h in the treatment zone)`],
     ];
     const cw = (W - 2 * M) / 4;
     kp.forEach((k, i) => {
@@ -1528,7 +1677,7 @@
       ["FOG", S.fog_in, S.fog_out + (S.fogon ? "" : " (not considered)")],
       ["TKN", S.tkn_in, S.tkn_out + (r.nitOn ? "" : " (not considered)")],
     ];
-    if (r.nitOn) pr.push(["Total N (TN)", `${S.tkn_in} (as TKN)`, S.tn_out]);
+    if (r.nitOn) pr.push(["Total N (TN)", `${S.tkn_in} (as TKN)`, +S.tn_out > 0 ? S.tn_out : "none entered"]);
     const y1 = T({
       startY: y,
       head: [["Parameter", "Influent, mg/L", "Target, mg/L"]],
@@ -1540,11 +1689,12 @@
       ["Application", APPS[S.app]],
       ["Design flow", `${f(+S.flow)} GPD` + (S.fmode === "est" ? ` (est. ${f(+S.est_n)} ${plural(estUnit())} x ${f(+S.est_gpd)} GPD)` : " (known)")],
       ["Influent strengths", S.src === "typ" ? "Typical for application" : "Sampled"],
-      ["Influent alkalinity", `${f(+S.alk)} mg/L as CaCO3`],
+      ["Influent alkalinity", isBlank(S.alk) ? "Not entered" : `${f(+S.alk)} mg/L as CaCO3`],
       ["Nitrification", r.nitOn ? "Yes" : "No"],
       ["Denitrification", r.denOn ? "Yes (anoxic zone + recirculation)" : denText(r)],
-      ["ABG (aerobic bacterial generator)", `${PA(r.m.n)}, ${PA(r.m.s)}, ${f(+r.m.q / LPCF, 2)} CFM`],
-      ["Tank depth", `${f(+S.depthIn)} in (model minimum ${f(+r.m.di)} in)`],
+      ["ABG (aerobic bacterial generator)", `${PA(r.m.n)}, ${PA(airName(r.m))}, ${f(r.q / LPCF, 2)} CFM each`],
+      ["Air pressure at the blower", `${f(r.air.psi, 2)} psi${r.m.b ? ` (HiBlow maximum ${f(r.air.max, 2)} psi)` : ""}`],
+      ["Liquid depth", `${f(+S.depthIn)} in (model minimum ${f(+r.m.di)} in)`],
       ["Diffuser submersion", `${f(S.sub)} in (${f(+r.m.cl)} in off floor)`],
       ["Wastewater correction (alpha)", `${ALPHA} (fixed). No correction for dissolved oxygen, beta or temperature.`],
       ["Oxygen design reserve", `${f(+S.res)}%`],
@@ -1567,7 +1717,7 @@
       head: [["#", "Zone", "Recommended, gal", "Design, gal", "Basis"]],
       body: [
         ...r.zones.map((z, i) => [String(i + 1), PA(z.n), z.off ? "-" : f(z.rec), z.off ? offText(z).toLowerCase() : f(z.v) + (z.adj ? " *" : ""), PA(z.d)]),
-        ["", "Total system volume", "", f(r.volTot), `${f(r.hrtTot, 1)} h total retention at design flow${r.zones.some((z) => z.adj) ? ". * Adjusted from recommended." : ""}`],
+        ["", "Total system volume", "", f(r.volTot), `${f(r.hrtTot, 1)} h total retention at design flow, ${f(r.hrtSH, 1)} h in the treatment zone${r.zones.some((z) => z.adj) ? ". * Adjusted from recommended." : ""}`],
       ],
       columnStyles: {
         0: { cellWidth: 20, halign: "center" },
@@ -1611,7 +1761,7 @@
           d.cell.styles.fontStyle = "bold";
           d.cell.styles.textColor = /Not considered|No data|No target|90% or less/.test(t)
             ? SL
-            : /Needs|Not achievable/.test(t)
+            : /Needs|Not achievable|too small/.test(t)
               ? [196, 22, 28]
               : /High removal|Over recirculation/.test(t)
                 ? [163, 90, 0]

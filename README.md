@@ -55,6 +55,8 @@ The SludgeHammer site has two calculators that share one header and footer (`css
 
 `design.html` and `js/design.js` are the SludgeHammer Design Calculator. It sizes the ABG count, airflow, treatment zone volumes and grease interceptor. Its page styles are inside `design.html`. The PDF is built with jsPDF and jsPDF-AutoTable, which are in `js/vendor`. Inputs are saved in the browser under the key `shcalc1`.
 
+Blower airflow comes from `js/blower-data.js`, which has the 60 Hz curve and maximum pressure of each HiBlow model. The operating pressure is the diffuser submersion at 0.0361 psi per inch plus the air line and diffuser loss in Design Settings. The HiBlow sheets are the manufacturer's documents, so they aren't in the repository.
+
 `index.html` is this TDH & Flow Calculator, shown in the SludgeHammer colors and fonts.
 
 The Hydro-Action brand hides the header and footer. To test on this computer, open `http://localhost:8765/design.html?brand=sludgehammer`. The switch carries `?brand=` over to the other page.
@@ -91,7 +93,7 @@ To publish a change (a new pump, a fix):
    ```
    git add -A
    git commit -m "Describe the change"
-   git tag -a v2.6.0 -m "Release 2.6.0"
+   git tag -a v3.0.0 -m "Release 3.0.0"
    git push origin main --follow-tags
    git push sludgehammer main --follow-tags
    ```
@@ -123,6 +125,8 @@ Run it after any change to the calculations, and before every release.
 ## Files
 - `js/brand.js`: brand (Hydro-Action or SludgeHammer) picked from the web address
 - `design.html`, `js/design.js`: SludgeHammer Design Calculator
+- `js/blower-data.js`: HiBlow pressure and airflow curves for the Design Calculator
+- `tools/build-offline.py`: builds the offline copies in `Share`, one file each. Run it from the project folder after a release
 - `css/sh-site.css`, `js/sh-site.js`: SludgeHammer site header (logo, calculator switch) and footer
 - `img/sludgehammer-web-logo.svg`: SludgeHammer logo (from sludgehammer.net)
 - `js/calc.js`: hydraulics engine (no UI code)

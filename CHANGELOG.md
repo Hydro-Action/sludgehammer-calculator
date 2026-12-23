@@ -10,7 +10,37 @@ Every report prints the calculator version that produced it. Each release below 
    - minor (1.**x**.0): new inputs, system types, checks or pumps; existing results unchanged
    - major (**x**.0.0): a change that moves the result of an existing design (method, constant, default K-value or C-factor)
 4. Add an entry below. For a major change, list which results move and by how much.
-5. Commit, tag the commit with the version (`git tag -a v2.6.0 -m "Release 2.6.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+5. Commit, tag the commit with the version (`git tag -a v3.0.0 -m "Release 3.0.0"`), and push to both sites (`git push origin main --follow-tags`, then `git push sludgehammer main --follow-tags`). Both sites publish the new version about a minute later.
+
+## 3.0.0 (2026-12-23)
+Major version for the SludgeHammer Design Calculator. Existing designs can change. The TDH & Flow Calculator gives the same results.
+
+What moves in an existing design
+- **ABG count.** Each unit used to give its rated airflow at any depth, 80 L/min for the HP-80. It now gives what HiBlow's curve shows at the operating pressure. An HP-80 gives 81.7 L/min at 48 in of liquid depth, 74.6 at 60 in, 67.5 at 72 in and 60.9 at 84 in. The starting example stays at 4 units. Tanks deeper than about 94 in are above the HP-80's maximum pressure and get no result until another blower is picked.
+- **Small primary tanks.** BOD₅ removal is now in proportion to the tank's retention. A 1 gal tank used to get the full 25%. At 1,500 GPD, 600 gal now gets 10%, so the treatment zone volume and airflow go up.
+- **Total nitrogen.** Nitrogen taken up by biomass now counts only the BOD₅ removed in the treatment zone. It used to count the septic tank's share too. In the starting example the predicted total N without denitrification goes from 38.0 to 44.2 mg/L. For a 20 mg/L target the recirculation goes from 1.8 to 2.4 times the flow. The anoxic volume by rate and the alkalinity used go up as well.
+- **Small anoxic zones.** The predicted total N, alkalinity and status now use the volume entered. They used to show the target as met at any size.
+
+Added
+- HiBlow blowers are picked from a list of 27 models, with airflow from HiBlow USA's published 60 Hz curves. "Other" takes a typed airflow, which isn't adjusted for depth. Saved designs with a HiBlow name at its rated airflow use the curve. Anything else is kept as typed.
+- A design setting for the pressure loss in the air line and diffuser, 0.5 psi to start.
+- Treatment zone retention and the air pressure at the blower are next to the totals, in the PDF and in the summary.
+- The final clarifier shows its surface overflow rate and the peak flow it can take at the Ten States Standards limit of 1,000 GPD/ft². Solids loading isn't checked.
+
+Fixed
+- The status says "Check the design notes" whenever a note needs action. It used to show spare oxygen even when a zone was overloaded or the nitrogen target was missed.
+- A total nitrogen target that isn't met now has a design note. The starting example has no total nitrogen target. Turning on denitrification asks for one.
+- A blank influent TSS or alkalinity asks for the value. Both used to count as 0.
+- With a separate anoxic zone, the carbon available is the BOD₅ left after the septic tank.
+- Copy Summary includes the design notes and the predicted total N.
+- Loads are called daily averages everywhere. Some lines said peak daily.
+- "Tank depth" is now "Liquid depth".
+- Sources & Limitations prints the values the design used and names the Ten States Standards sections.
+- On a phone, each zone under Zone Volumes is its own block, so the numbers and status aren't cut off.
+- The PDF file has a title, and a one-unit design says "1 unit".
+
+Files
+- `js/blower-data.js` has the blower curves. `tools/build-offline.py` builds the offline copies in `Share`.
 
 ## 2.6.0 (2026-12-22)
 Minor version. The formulas are the same, so existing designs give the same results.
